@@ -130,14 +130,24 @@ public partial class MainWindow
             audio.Position = TimeSpan.FromMilliseconds(value);
         UpdateFrame();
     }
+    private void PreviewSeek(double value)
+    {
+        position = Math.Clamp(value, 0, duration);
+        UpdateFrame();
+    }
     private async void ProgressChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (ready && !updating)
-            await Seek(e.NewValue);
+        {
+            if (progressDragging)
+                PreviewSeek(e.NewValue);
+            else
+                await Seek(e.NewValue);
+        }
     }
     private async Task Tick()
     {
-        if (closed || Roll.IsDragging)
+        if (closed || Roll.IsDragging || progressDragging)
             return;
         if (!IsGame)
         {
@@ -153,6 +163,8 @@ public partial class MainWindow
         try
         {
             var s = await engine!.Call("status");
+            if (Roll.IsDragging || progressDragging)
+                return;
             gameState = s["state"]!.ToString();
             if (gameState != "idle")
                 position = s["sourceTimeMs"]!.GetValue<double>();

@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Border> keyCaps = [];
     private readonly HashSet<int> selectedTracks = [];
     private JsonNode? song, preview;
-    private bool ready, updating, playing, rendering, polling, closed;
+    private bool ready, updating, playing, rendering, polling, closed, progressDragging;
     private string? audioFile;
     private double position, duration;
     private int revision, transpose;
@@ -34,6 +34,9 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await Initialize();
         Closed += (_, _) => { closed = true; timer.Stop(); audio.Close(); engine?.Dispose(); };
         timer.Tick += async (_, _) => await Tick();
+        Roll.ScrubPreview += PreviewSeek;
+        Progress.AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent, new System.Windows.Controls.Primitives.DragStartedEventHandler((_, _) => progressDragging = true));
+        Progress.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent, new System.Windows.Controls.Primitives.DragCompletedEventHandler(async (_, _) => { progressDragging = false; await Seek(Progress.Value); }));
         Roll.Seek += async value => await Seek(value);
         audio.MediaOpened += (_, _) => { audio.Position = TimeSpan.FromMilliseconds(position); audio.SpeedRatio = Speed.Value; if (playing) audio.Play(); };
         audio.MediaEnded += (_, _) => { playing = false; position = duration; PlayButton.Content = "重新试听"; UpdateFrame(); };

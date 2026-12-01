@@ -14,6 +14,7 @@ public sealed class PianoRoll : FrameworkElement
         get; set;
     }
     public event Action<double>? Seek;
+    public event Action<double>? ScrubPreview;
     private bool dragging;
     private static readonly Brush[] Colors = { Brush("#C3FD43"), Brush("#F0C66C"), Brush("#7DA9C9"), Brush("#D4796D"), Brush("#A99AC9"), Brush("#9FB475") };
     private static Brush Brush(string color)
@@ -84,10 +85,24 @@ public sealed class PianoRoll : FrameworkElement
             Seek?.Invoke(Position);
         }
     }
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (dragging)
+        {
+            dragging = false;
+            Seek?.Invoke(Position);
+        }
+    }
     private void Move(MouseEventArgs e)
     {
-        Position = Math.Clamp((e.GetPosition(this).X - 32) / Math.Max(1, ActualWidth - 40), 0, 1) * Duration;
+        PreviewScrub(e.GetPosition(this).X);
+    }
+    internal void PreviewScrub(double x)
+    {
+        Position = Math.Clamp((x - 32) / Math.Max(1, ActualWidth - 40), 0, 1) * Duration;
         InvalidateVisual();
+        ScrubPreview?.Invoke(Position);
     }
     public bool IsDragging => dragging;
 }

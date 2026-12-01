@@ -42,8 +42,9 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition x:Name="SongListRow" Height="7*" MinHeight="120" />
+                        <RowDefinition Height="14" />
+                        <RowDefinition x:Name="TrackListRow" Height="3*" MinHeight="120" />
                     </Grid.RowDefinitions>
                     <TextBlock Text="曲谱库" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,14" />
                     <Button Grid.Row="1" Content="选择文件夹" Click="ChooseFolder" HorizontalAlignment="Left" />
@@ -58,16 +59,24 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <StackPanel Grid.Row="4" Margin="0,12,0,0">
-                        <Border Height="1" Background="{StaticResource Stroke}" Margin="0,0,0,12" />
-                        <TextBlock x:Name="LibrarySongTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="LibrarySongMeta" Foreground="{StaticResource Muted}" FontSize="10" Margin="0,4,0,6" />
-                        <Expander Header="音轨选择" Foreground="{StaticResource Muted}">
-                            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="Tracks" Margin="4,8" />
-                            </ScrollViewer>
-                        </Expander>
-                    </StackPanel>
+                    <GridSplitter Grid.Row="4" Height="14" HorizontalAlignment="Stretch" VerticalAlignment="Center" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="Transparent" Cursor="SizeNS" ToolTip="拖动调整曲谱与音轨区域高度" AutomationProperties.Name="调整音轨区域高度">
+                        <GridSplitter.Template>
+                            <ControlTemplate TargetType="GridSplitter">
+                                <Grid Background="Transparent"><Border Width="32" Height="3" CornerRadius="1.5" Background="{DynamicResource Stroke}" /></Grid>
+                            </ControlTemplate>
+                        </GridSplitter.Template>
+                    </GridSplitter>
+                    <Grid Grid.Row="5">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="LibrarySongTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="LibrarySongMeta" Foreground="{StaticResource Muted}" FontSize="10" Margin="0,4,0,6" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Text="音轨选择" Foreground="{StaticResource Muted}" Margin="0,4,0,6" />
+                        <ScrollViewer Grid.Row="2" Style="{DynamicResource SlimScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="Tracks" Margin="4,0" />
+                        </ScrollViewer>
+                    </Grid>
                 </Grid>
             </Border>
             <Grid Grid.Column="2">
@@ -130,7 +139,7 @@
                             <TextBlock x:Name="TimeLabel" Text="00:00 / 00:00" HorizontalAlignment="Right" FontSize="11" />
                         </DockPanel>
                         <controls:PianoRoll x:Name="Roll" Grid.Row="1" />
-                        <Slider x:Name="Progress" Grid.Row="2" Minimum="0" Maximum="1" ValueChanged="ProgressChanged" VerticalAlignment="Center" />
+                        <Slider x:Name="Progress" Grid.Row="2" Margin="25,0,1,0" Minimum="0" Maximum="1" ValueChanged="ProgressChanged" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="4" Style="{StaticResource Panel}" Margin="0,12,0,0" Padding="16,12">
