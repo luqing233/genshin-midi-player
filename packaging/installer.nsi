@@ -6,7 +6,7 @@ OutFile "${OUTPUT_FILE}"
 InstallDir "$PROGRAMFILES64\GenshinMidiPlayer"
 InstallDirRegKey HKLM "Software\GenshinMidiPlayer" "InstallDir"
 RequestExecutionLevel admin
-SetCompressor /SOLID lzma
+SetCompressor /SOLID zlib
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Genshin MIDI Player"
 VIAddVersionKey /LANG=1033 "FileDescription" "Genshin MIDI Player Setup"
