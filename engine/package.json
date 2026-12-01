@@ -1,0 +1,15 @@
+{
+  "name": "genshin-midi-player-engine",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Local MIDI auto-player for Genshin Impact instruments on Windows.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/desktop-rpc.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

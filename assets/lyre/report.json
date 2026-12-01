@@ -1,0 +1,250 @@
+{
+  "state": "captured",
+  "admin": true,
+  "directory": "assets/lyre",
+  "noteLabels": "Expected C3-B5; not yet measured pitches",
+  "samples": [
+    {
+      "key": "Z",
+      "expectedNote": "C3",
+      "file": "01-Z-C3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 976.0,
+      "rms": 157.50325331844144,
+      "rmsDbFS": -46.36320812288454,
+      "nearSilent": false
+    },
+    {
+      "key": "X",
+      "expectedNote": "D3",
+      "file": "02-X-D3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 838.0,
+      "rms": 82.4065390404499,
+      "rmsDbFS": -51.98976520396366,
+      "nearSilent": false
+    },
+    {
+      "key": "C",
+      "expectedNote": "E3",
+      "file": "03-C-E3.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 1923.0,
+      "rms": 217.84034284894844,
+      "rmsDbFS": -43.546232462221155,
+      "nearSilent": false
+    },
+    {
+      "key": "V",
+      "expectedNote": "F3",
+      "file": "04-V-F3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1399.0,
+      "rms": 216.41221353261918,
+      "rmsDbFS": -43.603363356072926,
+      "nearSilent": false
+    },
+    {
+      "key": "B",
+      "expectedNote": "G3",
+      "file": "05-B-G3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 2718.0,
+      "rms": 401.51149794181504,
+      "rmsDbFS": -38.235038968609736,
+      "nearSilent": false
+    },
+    {
+      "key": "N",
+      "expectedNote": "A3",
+      "file": "06-N-A3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1892.0,
+      "rms": 151.0211881172451,
+      "rmsDbFS": -46.72824104646157,
+      "nearSilent": false
+    },
+    {
+      "key": "M",
+      "expectedNote": "B3",
+      "file": "07-M-B3.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1881.0,
+      "rms": 188.8229543620564,
+      "rmsDbFS": -44.787902931011445,
+      "nearSilent": false
+    },
+    {
+      "key": "A",
+      "expectedNote": "C4",
+      "file": "08-A-C4.wav",
+      "sendInputAccepted": true,
+      "frames": 166400,
+      "peak": 1323.0,
+      "rms": 123.0819255359202,
+      "rmsDbFS": -48.50511306158202,
+      "nearSilent": false
+    },
+    {
+      "key": "S",
+      "expectedNote": "D4",
+      "file": "09-S-D4.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 2066.0,
+      "rms": 244.3695907872416,
+      "rmsDbFS": -42.54805546770005,
+      "nearSilent": false
+    },
+    {
+      "key": "D",
+      "expectedNote": "E4",
+      "file": "10-D-E4.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 2265.0,
+      "rms": 225.2207844899712,
+      "rmsDbFS": -43.25682936168442,
+      "nearSilent": false
+    },
+    {
+      "key": "F",
+      "expectedNote": "F4",
+      "file": "11-F-F4.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1745.0,
+      "rms": 144.40880913300668,
+      "rmsDbFS": -47.11712496732464,
+      "nearSilent": false
+    },
+    {
+      "key": "G",
+      "expectedNote": "G4",
+      "file": "12-G-G4.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1627.0,
+      "rms": 158.95833509674893,
+      "rmsDbFS": -46.28333259125096,
+      "nearSilent": false
+    },
+    {
+      "key": "H",
+      "expectedNote": "A4",
+      "file": "13-H-A4.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 1856.0,
+      "rms": 127.76625446888598,
+      "rmsDbFS": -48.180675430756295,
+      "nearSilent": false
+    },
+    {
+      "key": "J",
+      "expectedNote": "B4",
+      "file": "14-J-B4.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 1258.0,
+      "rms": 98.20404432500693,
+      "rmsDbFS": -50.46641122617111,
+      "nearSilent": false
+    },
+    {
+      "key": "Q",
+      "expectedNote": "C5",
+      "file": "15-Q-C5.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 1191.0,
+      "rms": 87.4498309051183,
+      "rmsDbFS": -51.47381921810801,
+      "nearSilent": false
+    },
+    {
+      "key": "W",
+      "expectedNote": "D5",
+      "file": "16-W-D5.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1291.0,
+      "rms": 76.09549583517058,
+      "rmsDbFS": -52.68181967464297,
+      "nearSilent": false
+    },
+    {
+      "key": "E",
+      "expectedNote": "E5",
+      "file": "17-E-E5.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 749.0,
+      "rms": 60.54798144648128,
+      "rmsDbFS": -54.66700531567976,
+      "nearSilent": false
+    },
+    {
+      "key": "R",
+      "expectedNote": "F5",
+      "file": "18-R-F5.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 1108.0,
+      "rms": 77.34077871833517,
+      "rmsDbFS": -52.54082788870651,
+      "nearSilent": false
+    },
+    {
+      "key": "T",
+      "expectedNote": "G5",
+      "file": "19-T-G5.wav",
+      "sendInputAccepted": true,
+      "frames": 165888,
+      "peak": 567.0,
+      "rms": 29.24732306373826,
+      "rmsDbFS": -60.987276252778585,
+      "nearSilent": false
+    },
+    {
+      "key": "Y",
+      "expectedNote": "A5",
+      "file": "20-Y-A5.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 1358.0,
+      "rms": 69.55281686257408,
+      "rmsDbFS": -53.46270423028962,
+      "nearSilent": false
+    },
+    {
+      "key": "U",
+      "expectedNote": "B5",
+      "file": "21-U-B5.wav",
+      "sendInputAccepted": true,
+      "frames": 165376,
+      "peak": 838.0,
+      "rms": 32.549400983396026,
+      "rmsDbFS": -60.05813868872886,
+      "nearSilent": false
+    }
+  ],
+  "device": "耳机 (TX 301) [Loopback]",
+  "sampleRate": 48000,
+  "channels": 2,
+  "baseline": {
+    "frames": 47616,
+    "peak": 4.0,
+    "rms": 0.8786645613033012,
+    "rmsDbFS": -91.43253648733604,
+    "nearSilent": true
+  },
+  "warning": "SendInput acceptance and audio energy do not by themselves confirm the expected musical pitch."
+}
