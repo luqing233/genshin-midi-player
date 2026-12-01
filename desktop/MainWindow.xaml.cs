@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             var inst=(InstrumentItem)Instrument.SelectedItem;
             Detail.Text=$"{inst.Name} · {inst.Data["rangeLabel"]} · {song["noteCount"]} 音符 · {song["trackCount"]} 音轨";
             Status.Text=$"可演奏 {next["stats"]?["playable"]} / {next["stats"]?["total"]} · 原生桌面";
-            TransposeLabel.Text=$"移调 {next["arrangement"]?["transpose"]??JsonValue.Create(transpose)}";
+            TransposeLabel.Text=$"移调 {next["arrangement"]?["totalShiftSemitones"]??next["arrangement"]?["transpose"]??JsonValue.Create(transpose)}";
             PlayButton.IsEnabled=next["notes"]!.AsArray().Count>0&&!rendering;UpdateFrame();
         }catch(Exception ex){Status.Text=ex.Message;}
     }
