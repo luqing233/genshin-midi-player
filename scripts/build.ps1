@@ -1,4 +1,4 @@
-param([string]$Dotnet='dotnet',[switch]$DebugOnly,[ValidatePattern('^[A-Za-z0-9_-]+$')][string]$OutputName='GenshinMidiPlayer')
+param([string]$Dotnet='dotnet',[switch]$DebugOnly,[ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$OutputName='GenshinMidiPlayer')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if ($DebugOnly) {

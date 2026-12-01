@@ -1,56 +1,71 @@
-# Genshin MIDI Player / 风物琴师
+# 风物琴师 · Genshin MIDI Player
 
-Windows 原生 WPF 桌面项目。此仓库是后续开发的唯一工作目录；`genshin-midi-studio` 保留为迁移对照，不再修改。
+Windows 原生桌面 MIDI 演奏工具。使用 C# / WPF 界面，通过本地 Node.js 子进程解析曲谱、转换键位和生成实录音色试听，无需浏览器或 Web 服务。
 
-## 开发运行
+## 下载与安装
 
-目前以源码调试为主，不自动发布或打包。需要 .NET 10 SDK 与 Node.js 20+。
+前往 [Releases](https://github.com/luqing233/genshin-midi-player/releases) 下载最新版本。仓库为私有，需要登录获得访问权限的 GitHub 账号。
 
-```powershell
-./scripts/run.ps1 -Dotnet 'E:\LuQing\fun\tools\dotnet-sdk\dotnet.exe'
-```
+- **推荐：`GenshinMidiPlayer-版本-win-x64-Setup.exe`**。只需下载这一个文件，运行安装向导即可；内含 .NET、Node.js 和音色资源，不需要另装开发环境，也不会联网下载运行依赖。
+- **便携版：`GenshinMidiPlayer-版本-win-x64-Portable.zip`**。完整解压后运行 `GenshinMidiPlayer.exe`。不能只复制其中的 EXE，必须保留相邻资源和运行时目录。
+- `SHA256SUMS.txt` 提供两个下载文件的 SHA-256 校验值。
 
-默认离线试听，禁止游戏按键输出。实际演奏请在管理员 PowerShell 中加 `-Game`。
-也可用 IDE 打开根目录的 `GenshinMidiPlayer.slnx`。原有 `dotnet run --project desktop/GenshinMidiPlayer.csproj -- --offline` 命令仍有效。
+支持 Windows 10 / 11 x64。安装程序和正式应用会请求管理员权限，以向游戏发送按键。当前发行版未做代码签名，Windows 可能显示未知发布者。
 
-选择 MIDI 文件夹，单击歌曲自动载入；选择完整曲谱、动态突出旋律或仅主旋律。
-支持诗琴/小号实录试听、音轨选择、暂停、跳转、速度调节、键位高亮与游戏按键输出。
-实际演奏有 3 秒准备时间，切换到游戏乐器界面后演奏，F8 停止。
-正式发布版本通过清单请求 UAC；调试模式不自动提权。
+## 使用
 
-## 项目目录
+1. 选择存放 `.mid` / `.midi` 的文件夹，单击歌曲载入；发行包不包含歌曲曲谱。
+2. 选择乐器，以及完整曲谱、动态突出旋律或仅主旋律。可在左侧勾选音轨；拖动分隔条调整曲谱列表与音轨区域比例。
+3. 在「试听」中生成并播放实录音色；进度滑块与音轨竖线同步，拖动定位保留原来的播放或暂停状态。
+4. 在「实际演奏」中开始播放，利用 3 秒准备时间切换到原神对应乐器页面；按 **F8** 停止演奏。
+5. 播放期间可调整速度。音轨中的灰色音符表示不参与当前演奏。
 
-- `desktop/Views`：窗口布局、曲谱库、预览、播放与窗口装饰。
-- `desktop/Controls`、`Models`、`Services`：可复用控件、数据模型与基础服务。
-- `desktop/Themes`：颜色及分类控件样式。
-- `desktop/Diagnostics`：离线界面验证，不参与正常启动流程。
-- `engine/src`、`native`：音乐引擎与 Windows 输入桥接。
-- `engine/test`、`test-support`：回归测试、对照数据和历史实现。
-- `assets`：实录音色；`scripts`：运行与检查入口。
-- `docs`：架构与迁移说明；`third-party`：分发许可。
+诗琴使用自然衰减的拨弦采样，小号按持续发声及松键释放处理。游戏乐器音域、半音和复音能力有限，转换无法保证任意 MIDI 与原编配完全一致。当前 WPF MediaPlayer 变速时的音高保持仍需听感验收。
 
-详见 [项目结构与职责](docs/ARCHITECTURE.md) 和 [迁移记录](docs/MIGRATION.md)。
+设置与试听缓存位于 `%LOCALAPPDATA%/GenshinMidiPlayer`，卸载保留这些数据及用户的 MIDI 文件。关闭窗口会停止按键并关闭引擎子进程。重新采样与系统回环录音尚未迁入桌面版。
 
-缓存音频及用户设置写入 `%LOCALAPPDATA%/GenshinMidiPlayer`。
-Node 引擎仅作为受桌面进程管理的子进程，界面关闭时停止按键并退出。
-当前已迁移日常选曲、试听和演奏流程；重新采样、系统回环录音和历史研究页面暂未迁入桌面版。
-当前试听播放使用 WPF MediaPlayer；变速时的音高保持需要单独听感验收。
+## 源码运行
 
-## 检查与显式发布
-
-需要 .NET 10 SDK、Node.js 20+ 与 Windows。
+需要 Windows、.NET 10 SDK、Node.js 20+。引擎没有额外 npm 运行依赖。
 
 ```powershell
-cd engine
-npm test
-cd ..
-./scripts/smoke.ps1 -Midi 'F:\原琴\谱\cyberangle.mid'
+./scripts/run.ps1
 ```
 
-需要发布时才运行 `./scripts/build.ps1`，输出完整便携目录 `dist/GenshinMidiPlayer`。必须保留其中的引擎、运行时和音色文件。
+默认离线试听，不输出游戏按键。实际演奏请在管理员 PowerShell 中运行 `./scripts/run.ps1 -Game`。可通过 `-Dotnet '完整的 dotnet.exe 路径'` 指定 SDK，或使用 IDE 打开 `GenshinMidiPlayer.slnx`。
 
-可用 `-Dotnet '完整的 dotnet.exe 路径'` 指定本地 SDK。
-Debug 构建不会强制提权；Release 使用 `requireAdministrator`。
-仅在专门的游戏验证中启用真实按键；离线自动验证固定设置 `NO_INPUT=1`。
+## 验证
 
-本地 Git 仓库名：`genshin-midi-player`，展示名称：`genshin midi player`。没有自动创建或公开远程仓库。
+```powershell
+npm --prefix engine test
+./scripts/smoke.ps1 -Midi 'D:\Music\example.mid'
+node scripts/check-rpc.mjs 'D:\Music\example.mid'
+```
+
+离线检查固定禁用真实游戏输入，覆盖转换回归、采样渲染、原生播放解码与进度联动。
+
+## 打包
+
+```powershell
+# 生成包含运行时和资源的完整便携目录
+./scripts/build.ps1
+# 使用 NSIS 3 的便携编译器生成安装 EXE、便携 ZIP 与校验文件
+./scripts/package.ps1 -MakeNsis 'D:\Tools\nsis\makensis.exe'
+```
+
+两条命令可传入 `-Dotnet`。输出位于 `dist`；打包脚本从 C# 项目读取版本号。工具下载：[NSIS 官方页面](https://nsis.sourceforge.io/Download)。发布过程不会上传个人曲谱、缓存、调试产物或本机工具。
+
+## 目录
+
+| 路径 | 职责 |
+| --- | --- |
+| `desktop/Views` | 窗口、曲谱库、播放与预览 |
+| `desktop/Controls`、`Themes` | 自绘音轨与统一控件样式 |
+| `desktop/Models`、`Services` | 数据模型、本地设置与引擎通信 |
+| `engine/src`、`engine/native` | 转谱、试听合成与 Windows 输入桥接 |
+| `engine/test`、`engine/test-support` | 回归测试与历史对照 |
+| `assets` | 已验证的乐器音色 |
+| `scripts`、`packaging` | 开发检查、发布与安装脚本 |
+| `docs`、`third-party` | 架构文档及第三方许可 |
+
+详见 [架构说明](docs/ARCHITECTURE.md) 与 [迁移记录](docs/MIGRATION.md)。Node.js 及所附运行时保留各自许可；游戏名称和音色相关权利属于相应权利人。本仓库为私人开发项目，与游戏官方无隶属关系。

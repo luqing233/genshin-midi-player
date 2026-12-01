@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GenshinMidiPlayer</AssemblyName>
+    <Version>0.3.0</Version>
+    <Product>Genshin MIDI Player</Product>
+    <Description>风物琴师 — 原神 MIDI 演奏与实录音色试听</Description>
     <ApplicationManifest Condition="'$(Configuration)' == 'Release'">app.manifest</ApplicationManifest>
   </PropertyGroup>
 </Project>
