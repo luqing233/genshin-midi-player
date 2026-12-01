@@ -1,4 +1,4 @@
-param([string]$Dotnet='dotnet',[switch]$DebugOnly)
+param([string]$Dotnet='dotnet',[switch]$DebugOnly,[ValidatePattern('^[A-Za-z0-9_-]+$')][string]$OutputName='GenshinMidiPlayer')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if ($DebugOnly) {
@@ -6,10 +6,12 @@ if ($DebugOnly) {
     if ($LASTEXITCODE) { throw '桌面编译失败。' }
     exit
 }
-$out=Join-Path $root 'dist/GenshinMidiPlayer'
+$out=Join-Path $root "dist/$OutputName"
 if (Test-Path -LiteralPath $out) {
     $resolved=(Resolve-Path -LiteralPath $out).Path
-    if ($resolved -ne [IO.Path]::GetFullPath((Join-Path $root 'dist/GenshinMidiPlayer'))) { throw '发布目录校验失败。' }
+    if ($resolved -ne [IO.Path]::GetFullPath((Join-Path $root "dist/$OutputName"))) { throw '发布目录校验失败。' }
+    $running=Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($resolved+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) }
+    if ($running) { throw '发布目录中的程序仍在运行。请关闭程序，或通过 -OutputName 指定另一个发布目录。' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }
 & $Dotnet publish (Join-Path $root 'desktop/GenshinMidiPlayer.csproj') -c Release -r win-x64 --self-contained true -o $out

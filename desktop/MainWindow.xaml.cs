@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        StateChanged+=(_,_)=>UpdateWindowCaption();
         Loaded+=async(_,_)=>await Initialize();
         Closed+=(_,_)=>{closed=true;timer.Stop();audio.Close();engine?.Dispose();};
         timer.Tick+=async(_,_)=>await Tick();
@@ -37,6 +38,20 @@ public partial class MainWindow : Window
         audio.MediaOpened+=(_,_)=>{audio.Position=TimeSpan.FromMilliseconds(position);audio.SpeedRatio=Speed.Value;if(playing)audio.Play();};
         audio.MediaEnded+=(_,_)=>{playing=false;position=duration;PlayButton.Content="重新试听";UpdateFrame();};
         audio.MediaFailed+=(_,e)=>{playing=false;Status.Text=$"试听失败：{e.ErrorException.Message}";PlayButton.Content="开始试听";};
+    }
+    private void MinimizeWindow(object sender,RoutedEventArgs e)=>SystemCommands.MinimizeWindow(this);
+    private void ToggleMaximizeWindow(object sender,RoutedEventArgs e)
+    {
+        if(WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(this);
+        else SystemCommands.MaximizeWindow(this);
+    }
+    private void CloseWindow(object sender,RoutedEventArgs e)=>SystemCommands.CloseWindow(this);
+    private void UpdateWindowCaption()
+    {
+        bool maximized=WindowState==WindowState.Maximized;
+        MaximizeButton.ToolTip=maximized?"还原":"最大化";
+        System.Windows.Automation.AutomationProperties.SetName(MaximizeButton,maximized?"还原窗口":"最大化窗口");
+        MaximizeIcon.Data=Geometry.Parse(maximized?"M 3,3 L 3,0 12,0 12,9 9,9 M 0,3 L 9,3 9,12 0,12 Z":"M 1,1 L 11,1 11,11 1,11 Z");
     }
     private async Task Initialize()
     {
