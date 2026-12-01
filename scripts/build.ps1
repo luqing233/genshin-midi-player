@@ -19,7 +19,7 @@ foreach ($name in @('src','native','public')) { Copy-Item (Join-Path $root "engi
 Copy-Item (Join-Path $root 'engine/package.json') (Join-Path $out 'engine') -Force
 Copy-Item (Join-Path $root 'assets/*') (Join-Path $out 'assets') -Recurse -Force
 Copy-Item (Get-Command node.exe).Source (Join-Path $out 'runtime/node.exe') -Force
-& node --license | Set-Content (Join-Path $out 'runtime/NODE-LICENSE.txt') -Encoding UTF8
+Copy-Item (Join-Path $root 'third-party/NODE-LICENSE.txt') (Join-Path $out 'runtime/NODE-LICENSE.txt') -Force
 Copy-Item (Join-Path $root 'README.md') $out -Force
 Copy-Item (Join-Path $root 'MIGRATION.md') $out -Force
 Write-Host "发布完成：$out\GenshinMidiPlayer.exe"
