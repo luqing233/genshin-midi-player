@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player } from '../src/player.js';
-import { setAudioSpeed } from '../public/audio-speed.js';
-import { simulationFrame } from '../public/simulation-timeline.js';
+import { setAudioSpeed } from '../test-support/browser/audio-speed.js';
+import { simulationFrame } from '../test-support/browser/simulation-timeline.js';
 
 function fixture() {
   let now = 1000;

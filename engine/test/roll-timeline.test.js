@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rollViewport} from '../public/roll-timeline.js';
+import {rollViewport} from '../test-support/browser/roll-timeline.js';
 test('cursor and progress travel together as the note viewport scrolls left',()=>{
   let previous=-1;
   for(const progress of [0,.1,.25,.5,.8,1]){

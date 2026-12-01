@@ -9,7 +9,7 @@ import {INSTRUMENTS,publicInstrument} from './instruments.js';
 import {prepareMappedSong} from './prepare-song.js';
 import {inspectionNotes} from './preview-notes.js';
 import {Player} from './player.js';
-import {suggestTranspose} from '../public/score-transpose.js';
+import {suggestTranspose} from './score-transpose.js';
 
 // No HTTP server: only the owning desktop process can send commands.
 console.log = console.error;

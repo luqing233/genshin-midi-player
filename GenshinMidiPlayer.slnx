@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/desktop/">
+    <Project Path="desktop/GenshinMidiPlayer.csproj" />
+  </Folder>
+</Solution>

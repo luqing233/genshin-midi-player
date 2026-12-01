@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulationFrame } from '../public/simulation-timeline.js';
+import { simulationFrame } from '../test-support/browser/simulation-timeline.js';
 
 const view = { speed: 2, startOffsetMs: 1000, sourceDurationMs: 5000, events: [
   {timeMs: 100, voices: [{key: 'Q', durationMs: 300}, {key: 'A', durationMs: 100}]},

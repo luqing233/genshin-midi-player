@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {arrangeVoices} from '../research/algorithms/voice-arrangement.js';
+import {arrangeVoices} from '../test-support/legacy/voice-arrangement.js';
 import {getInstrument} from '../src/instruments.js';
 const instrument=getInstrument('windsong-lyre');
 const note=(midi,startMs,track)=>({midi,startMs,track,channel:track,velocity:track===1?90:60,durationMs:220});

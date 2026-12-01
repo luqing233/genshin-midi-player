@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {repairRegisterTransitions} from '../research/algorithms/register-transition.js';
+import {repairRegisterTransitions} from '../test-support/legacy/register-transition.js';
 import {getInstrument} from '../src/instruments.js';
 const sourcePitches=[72,79,77,79,82,86,87,78,90,90,90,90,89,85,89];
 const mappedPitches=[65,72,71,72,76,79,81,60,72,72,72,72,71,67,71];

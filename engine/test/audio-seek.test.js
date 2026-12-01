@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beginAudioSeek} from '../public/audio-seek.js';
+import {beginAudioSeek} from '../test-support/browser/audio-seek.js';
 function media(paused,ended=false){return {paused,ended,currentSrc:'sample.wav',currentTime:12,plays:0,
   pause(){this.paused=true;},async play(){this.paused=false;this.plays++;}};}
 test('paused scrub changes position without starting playback',async()=>{

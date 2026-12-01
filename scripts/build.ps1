@@ -17,11 +17,11 @@ if (Test-Path -LiteralPath $out) {
 & $Dotnet publish (Join-Path $root 'desktop/GenshinMidiPlayer.csproj') -c Release -r win-x64 --self-contained true -o $out
 if ($LASTEXITCODE) { throw '桌面发布失败。' }
 foreach ($name in @('engine','assets','runtime')) { New-Item -ItemType Directory -Path (Join-Path $out $name) -Force | Out-Null }
-foreach ($name in @('src','native','public')) { Copy-Item (Join-Path $root "engine/$name") (Join-Path $out 'engine') -Recurse -Force }
+foreach ($name in @('src','native')) { Copy-Item (Join-Path $root "engine/$name") (Join-Path $out 'engine') -Recurse -Force }
 Copy-Item (Join-Path $root 'engine/package.json') (Join-Path $out 'engine') -Force
 Copy-Item (Join-Path $root 'assets/*') (Join-Path $out 'assets') -Recurse -Force
 Copy-Item (Get-Command node.exe).Source (Join-Path $out 'runtime/node.exe') -Force
 Copy-Item (Join-Path $root 'third-party/NODE-LICENSE.txt') (Join-Path $out 'runtime/NODE-LICENSE.txt') -Force
 Copy-Item (Join-Path $root 'README.md') $out -Force
-Copy-Item (Join-Path $root 'MIGRATION.md') $out -Force
+Copy-Item (Join-Path $root 'docs') $out -Recurse -Force
 Write-Host "发布完成：$out\GenshinMidiPlayer.exe"
