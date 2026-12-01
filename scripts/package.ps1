@@ -12,10 +12,10 @@ $base="GenshinMidiPlayer-$version-win-x64"
 $installer=Join-Path $release "$base-Setup.exe"
 $uninstall=Join-Path $release 'uninstall-files.nsh'
 $lines=@(Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {
-    'Delete "$INSTDIR\'+[IO.Path]::GetRelativePath($source,$_.FullName)+'"'
+    'Delete "$INSTDIR\'+$_.FullName.Substring($source.Length+1)+'"'
 })
 $lines+=@(Get-ChildItem -LiteralPath $source -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
-    'RMDir "$INSTDIR\'+[IO.Path]::GetRelativePath($source,$_.FullName)+'"'
+    'RMDir "$INSTDIR\'+$_.FullName.Substring($source.Length+1)+'"'
 })
 $lines | Set-Content -LiteralPath $uninstall -Encoding utf8
 & $MakeNsis /V2 "/DVERSION=$version" "/DSOURCE_DIR=$source" "/DOUTPUT_FILE=$installer" "/DUNINSTALL_FILES=$uninstall" (Join-Path $root 'packaging/installer.nsi')
