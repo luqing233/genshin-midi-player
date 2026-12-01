@@ -6,6 +6,7 @@ import {prepareMappedSong} from '../src/player.js';
 import {focusTracks} from '../src/track-focus.js';
 import {windEvents} from '../src/wind-simulation.js';
 import {assertFocusSourcePreserved} from '../test-support/focusAssertions.js';
+import {midiPath,hasMidi} from '../test-support/local-midi.js';
 const options={instrumentId:'trumpet',arrangementMode:'full'};
 const n=(midi,track,startMs,durationMs)=>({midi,track,channel:0,startMs,durationMs,velocity:80});
 test('wind protects the original upper voice of a chord track, including rapid separate onsets',()=>{
@@ -48,8 +49,8 @@ test('wind focus removes accompaniment masking a later melody while preserving s
   assert.ok(!result.notes.includes(accompaniment[0]));
   assert.ok(result.notes.includes(accompaniment[1]));
 });
-for(const name of ['cyberangle.mid','加勒比海盗.mid','歌唱祖国.mid'])test(`wind focus preserves source identity and independent timing: ${name}`,()=>{
-  const song=parseMidi(fs.readFileSync(`F:/原琴/谱/${name}`));
+for(const name of ['cyberangle.mid','加勒比海盗.mid','歌唱祖国.mid'])test(`wind focus preserves source identity and independent timing: ${name}`,{skip:!hasMidi(name)},()=>{
+  const song=parseMidi(fs.readFileSync(midiPath(name)));
   const full=prepareMappedSong(song,options);
   const focus=prepareMappedSong(song,{...options,arrangementMode:'focus'});
   const source=song.notes.filter(n=>n.channel!==9);

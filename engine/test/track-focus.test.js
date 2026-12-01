@@ -5,6 +5,7 @@ import {prepareMappedSong} from '../src/player.js';
 import fs from 'node:fs';
 import {parseMidi} from '../src/midi.js';
 import {assertFocusSourcePreserved} from '../test-support/focusAssertions.js';
+import {midiPath} from '../test-support/local-midi.js';
 const n=(track,midi,startMs,durationMs=250)=>({track,midi,startMs,durationMs,velocity:80,channel:0});
 const line=(track,pitch,start=0)=>Array.from({length:16},(_,i)=>n(track,pitch+i%5,start+i*500));
 
@@ -51,7 +52,7 @@ test('sustained melodic coverage outranks frequent short chord attacks',()=>{
   assert.equal(backing.length,new Set(backing.map(n=>n.startMs)).size);
 });
 
-const anthemPath='F:/原琴/谱/歌唱祖国.mid';
+const anthemPath=midiPath('歌唱祖国.mid');
 test('anthem keeps the Brightness melodic line and the bass across accompaniment changes',
   {skip:!fs.existsSync(anthemPath)},()=>{
     const song=parseMidi(fs.readFileSync(anthemPath));
@@ -85,7 +86,7 @@ test('mixed chord track contributes its intro without replacing an active melodi
   assert.equal(backing.length,new Set(backing.map(n=>n.startMs)).size);
 });
 
-const piratesPath='F:/原琴/谱/加勒比海盗.mid';
+const piratesPath=midiPath('加勒比海盗.mid');
 test('pirates preserves the intro and melody while limiting mapped bass collisions',
   {skip:!fs.existsSync(piratesPath)},()=>{
     const song=parseMidi(fs.readFileSync(piratesPath));

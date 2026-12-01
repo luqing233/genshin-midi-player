@@ -5,6 +5,7 @@ import {selectSustainedVoice} from '../src/sustained-voice.js';
 import {parseMidi} from '../src/midi.js';
 import {prepareMappedSong} from '../src/prepare-song.js';
 import {windEvents} from '../src/wind-simulation.js';
+import {midiPath,hasMidi} from '../test-support/local-midi.js';
 const make=(midi,startMs,durationMs,track,velocity)=>({midi,startMs,durationMs,track,velocity,channel:0});
 test('an existing strong held voice replaces the complete ornament with original timing',()=>{
   const source=[make(50,0,3500,1,90),...Array.from({length:48},(_,i)=>make(i%2?66:62,400+i*63,63,0,45))];
@@ -23,8 +24,9 @@ test('no invented sustain or thinning when no stronger related covering voice ex
     assert.deepEqual(selectSustainedVoice(all,source,all).notes,all);
   }
 });
-test('Sinner uses the original 3375ms D3 and removes all 48 alternating notes in both instruments',()=>{
-  const song=parseMidi(fs.readFileSync('F:/原琴/谱/原神-罪人舞步旋.mid'));
+test('Sinner uses the original 3375ms D3 and removes all 48 alternating notes in both instruments',
+  {skip:!hasMidi('原神-罪人舞步旋.mid')},()=>{
+  const song=parseMidi(fs.readFileSync(midiPath('原神-罪人舞步旋.mid')));
   for(const instrumentId of ['windsong-lyre','trumpet']) {
     const result=prepareMappedSong(song,{instrumentId,arrangementMode:'focus'});
     assert.equal(result.arrangement.sustainedVoicePhrases.length,1);

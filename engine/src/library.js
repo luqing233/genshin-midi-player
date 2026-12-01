@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const configPath=fileURLToPath(new URL('../output/library-config.json',import.meta.url));
 let savedRoot;
 try { savedRoot=JSON.parse(fs.readFileSync(configPath,'utf8')).root; } catch {}
-export let libraryRoot = process.env.MIDI_LIBRARY || savedRoot || 'F:\\原琴\\谱';
+export let libraryRoot = process.env.MIDI_LIBRARY || savedRoot || '';
 export function setLibraryRoot(root) {
   if(typeof root!=='string' || !path.isAbsolute(root.trim())) throw Object.assign(new Error('请选择文件夹或填写完整路径。'),{statusCode:400});
   const resolved=fs.realpathSync(root.trim());

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {parseMidi} from '../src/midi.js';
 import {prepareMappedSong} from '../src/player.js';
+import {midiPath} from '../test-support/local-midi.js';
 const options={instrumentId:'windsong-lyre',arrangementMode:'melody',transpose:-6,cleanArtifacts:false,playbackMode:'sustain',harmonyMode:'none',semitoneMode:'lower'};
-const sourcePath='F:/原琴/谱/cyberangle.mid';
+const sourcePath=midiPath('cyberangle.mid');
 const referencePath='test/fixtures/melody/study.json';
 test('production melody mode omits local transition pitch rewriting and avoids a second transposition',{skip:!fs.existsSync(sourcePath)||!fs.existsSync(referencePath)},()=>{
   const song=parseMidi(fs.readFileSync(sourcePath));

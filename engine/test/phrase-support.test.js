@@ -6,6 +6,7 @@ import {prepareMappedSong} from '../src/prepare-song.js';
 import {inspectionNotes} from '../src/preview-notes.js';
 import {recoverReplies,addHarmonicSupport} from '../src/phrase-support.js';
 import {assertFocusSourcePreserved} from '../test-support/focusAssertions.js';
+import {midiPath,hasMidi} from '../test-support/local-midi.js';
 const note=(track,midi,startMs,durationMs=200)=>({track,midi,startMs,durationMs,velocity:100,channel:0});
 
 test('a new answering line survives a lead rest with bass underneath; dense chords do not replace it',()=>{
@@ -25,8 +26,9 @@ test('support preserves one lower chord tone and rejects future sustained bass o
   assert.equal(addHarmonicSupport([...lead,...chord,bass],wind,new Set(lead),n=>n.midi,{sustain:true}),0);
 });
 
-test('anthem preserves every melodic interval and all three descending replies, with correct preview pitches',()=>{
-  const song=parseMidi(fs.readFileSync('F:/原琴/谱/歌唱祖国.mid'));
+test('anthem preserves every melodic interval and all three descending replies, with correct preview pitches',
+  {skip:!hasMidi('歌唱祖国.mid')},()=>{
+  const song=parseMidi(fs.readFileSync(midiPath('歌唱祖国.mid')));
   const source=song.notes.filter(n=>n.channel!==9);
   for(const instrumentId of ['windsong-lyre','trumpet']) {
     const full=prepareMappedSong(song,{instrumentId,arrangementMode:'full'});

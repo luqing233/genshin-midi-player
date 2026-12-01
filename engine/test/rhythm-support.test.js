@@ -5,6 +5,7 @@ import {recoverRhythm} from '../src/rhythm-support.js';
 import {parseMidi} from '../src/midi.js';
 import {prepareMappedSong} from '../src/prepare-song.js';
 import {windEvents} from '../src/wind-simulation.js';
+import {midiPath,hasMidi} from '../test-support/local-midi.js';
 const n=(midi,startMs,durationMs,track=0)=>({midi,startMs,durationMs,track,channel:0,velocity:90});
 test('a held melody does not replace repeated same-pitch attacks; simultaneous duplicates stay merged',()=>{
   const lead=[n(64,0,1600)],rhythm=Array.from({length:8},(_,i)=>n(64,i*200,150,1));
@@ -21,8 +22,9 @@ test('unrelated high chord pulses do not qualify as a rhythm voice',()=>{
   const retained=new Set(lead);
   assert.equal(recoverRhythm([...lead,...chords],retained,new Set(lead),n=>n.midi),0);
 });
-test('Pirates keeps repeated D attacks and a consistent intro handoff in both instruments',()=>{
-  const song=parseMidi(fs.readFileSync('F:/原琴/谱/加勒比海盗.mid'));
+test('Pirates keeps repeated D attacks and a consistent intro handoff in both instruments',
+  {skip:!hasMidi('加勒比海盗.mid')},()=>{
+  const song=parseMidi(fs.readFileSync(midiPath('加勒比海盗.mid')));
   const source=song.notes.filter(n=>n.channel!==9);
   for(const instrumentId of ['windsong-lyre','trumpet']) {
     const result=prepareMappedSong(song,{instrumentId,arrangementMode:'focus'});

@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import {parseMidi} from '../src/midi.js';
 import {prepareMappedSong} from '../src/player.js';
 import {assertFocusSourcePreserved} from '../test-support/focusAssertions.js';
-test('Golden Snake exposed rhythmic interlude survives 7.94–9.7s across the section boundary',()=>{
-  const song=parseMidi(fs.readFileSync('F:/原琴/谱/金蛇狂舞.mid'));
+import {midiPath,hasMidi} from '../test-support/local-midi.js';
+test('Golden Snake exposed rhythmic interlude survives 7.94–9.7s across the section boundary',
+  {skip:!hasMidi('金蛇狂舞.mid')},()=>{
+  const song=parseMidi(fs.readFileSync(midiPath('金蛇狂舞.mid')));
   for(const instrumentId of ['windsong-lyre','trumpet']) {
     const full=prepareMappedSong(song,{instrumentId,arrangementMode:'full'});
     const focus=prepareMappedSong(song,{instrumentId,arrangementMode:'focus'});
