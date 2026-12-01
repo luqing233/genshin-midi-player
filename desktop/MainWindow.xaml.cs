@@ -5,6 +5,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 
 namespace GenshinMidiPlayer;
 public record SongFile(string Name,string Path);
@@ -30,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SourceInitialized+=(_,_)=>ApplyWindowCorners();
         StateChanged+=(_,_)=>UpdateWindowCaption();
         Loaded+=async(_,_)=>await Initialize();
         Closed+=(_,_)=>{closed=true;timer.Stop();audio.Close();engine?.Dispose();};
@@ -38,6 +41,16 @@ public partial class MainWindow : Window
         audio.MediaOpened+=(_,_)=>{audio.Position=TimeSpan.FromMilliseconds(position);audio.SpeedRatio=Speed.Value;if(playing)audio.Play();};
         audio.MediaEnded+=(_,_)=>{playing=false;position=duration;PlayButton.Content="重新试听";UpdateFrame();};
         audio.MediaFailed+=(_,e)=>{playing=false;Status.Text=$"试听失败：{e.ErrorException.Message}";PlayButton.Content="开始试听";};
+    }
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+    private void ApplyWindowCorners()
+    {
+        var handle=new WindowInteropHelper(this).Handle;
+        int rounded=2,dark=1;
+        // Windows 11 uses DWM rounding; WindowChrome supplies the older-Windows fallback.
+        _=DwmSetWindowAttribute(handle,33,ref rounded,sizeof(int));
+        _=DwmSetWindowAttribute(handle,20,ref dark,sizeof(int));
     }
     private void MinimizeWindow(object sender,RoutedEventArgs e)=>SystemCommands.MinimizeWindow(this);
     private void ToggleMaximizeWindow(object sender,RoutedEventArgs e)
@@ -76,7 +89,7 @@ public partial class MainWindow : Window
     private void ChooseFolder(object sender,RoutedEventArgs e) {var dialog=new OpenFolderDialog{Title="选择 MIDI 曲谱文件夹"};if(dialog.ShowDialog(this)==true)try{LoadFolder(dialog.FolderName);}catch(Exception ex){Status.Text=ex.Message;}}
     private void FilterSongs(){if(Songs!=null)Songs.ItemsSource=files.Where(f=>f.Name.Contains(Search.Text,StringComparison.OrdinalIgnoreCase)).ToList();}
     private void SearchChanged(object sender,TextChangedEventArgs e)=>FilterSongs();
-    private async void SongSelected(object sender,SelectionChangedEventArgs e) {if(ready&&Songs.SelectedItem is SongFile file)await LoadSong(file.Path);}
+    private async void SongSelected(object sender,SelectionChangedEventArgs e) {if(ready&&!updating&&Songs.SelectedItem is SongFile file)await LoadSong(file.Path);}
     private async Task LoadSong(string path)
     {
         Songs.IsEnabled=false;
@@ -85,6 +98,11 @@ public partial class MainWindow : Window
             transpose=song["suggestedTranspose"]?.GetValue<int>()??0;
             duration=song["durationMs"]!.GetValue<double>();position=0;
             SongTitle.Text=Path.GetFileNameWithoutExtension(song["name"]!.ToString());
+            HeaderSong.Text=song["name"]!.ToString();
+            LibrarySongTitle.Text=song["name"]!.ToString();
+            LibrarySongMeta.Text=$"{Time(duration)} · {song["noteCount"]} 音符 · {song["trackCount"]} 音轨";
+            updating=true;Songs.SelectedItem=files.FirstOrDefault(f=>f.Path==path);updating=false;
+            if(Songs.SelectedItem!=null)Songs.ScrollIntoView(Songs.SelectedItem);
             selectedTracks.Clear();Tracks.Children.Clear();
             foreach(var track in song["tracks"]!.AsArray()) {
                 int index=track!["index"]!.GetValue<int>();selectedTracks.Add(index);
@@ -169,11 +187,16 @@ public partial class MainWindow : Window
     {
         Keys.Children.Clear();keyCaps.Clear();if(Instrument.SelectedItem is not InstrumentItem inst)return;
         foreach(var row in inst.Data["rows"]!.AsArray()){
+            var line=new DockPanel();
+            line.Children.Add(new TextBlock{Text=row!["label"]!.ToString(),Width=36,FontSize=10,Foreground=(Brush)FindResource("Muted"),VerticalAlignment=VerticalAlignment.Center});
             var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=7,Margin=new Thickness(0,2,0,2)};
             foreach(var key in row!["keys"]!.AsArray()){
-                var cap=new Border{CornerRadius=new CornerRadius(9),BorderBrush=(Brush)FindResource("Stroke"),BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(42,50,38)),Margin=new Thickness(3),Padding=new Thickness(10,7,10,7),Child=new TextBlock{Text=$"{key!["note"]}     {key["key"]}",FontSize=11}};
+                var content=new Grid();
+                content.Children.Add(new TextBlock{Text=key!["note"]!.ToString(),FontSize=10,Foreground=(Brush)FindResource("Muted")});
+                content.Children.Add(new TextBlock{Text=key["key"]!.ToString(),FontSize=11,FontFamily=new FontFamily("Consolas"),HorizontalAlignment=HorizontalAlignment.Right});
+                var cap=new Border{CornerRadius=new CornerRadius(9),BorderBrush=(Brush)FindResource("Stroke"),BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(42,50,38)),Margin=new Thickness(3),Padding=new Thickness(10,7,10,7),Child=content};
                 keyCaps[key["key"]!.ToString()]=cap;grid.Children.Add(cap);
-            }Keys.Children.Add(grid);
+            }line.Children.Add(grid);Keys.Children.Add(line);
         }
     }
     private static void WriteSmoke(object data){string path=Path.Combine(EngineClient.FindRoot(),"artifacts","desktop-smoke.json");Directory.CreateDirectory(Path.GetDirectoryName(path)!);File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(data));}
