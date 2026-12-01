@@ -1,9 +1,9 @@
 import readline from 'node:readline';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {Worker} from 'node:worker_threads';
+import {defaultCacheDir, sweepCache} from './audition-cache.js';
 import {parseMidi} from './midi.js';
 import {INSTRUMENTS,publicInstrument} from './instruments.js';
 import {prepareMappedSong} from './prepare-song.js';
@@ -16,8 +16,9 @@ console.log = console.error;
 const player = new Player({createHotkeyBridge:process.env.NO_INPUT !== '1'});
 const songs = new Map();
 const workers = new Set();
-const cache = path.join(process.env.LOCALAPPDATA || os.tmpdir(),'GenshinMidiPlayer','cache');
+const cache = defaultCacheDir();
 fs.mkdirSync(cache,{recursive:true});
+sweepCache(cache);
 const defaults = {arrangementMode:'full',transpose:0,speed:1,leadIn:3,cleanArtifacts:false,harmonyMode:'none',playbackMode:'sustain',inputMethod:'scancode',semitoneMode:'lower',rangeMode:'fold',ignorePercussion:true};
 function songFor(p) { const song=songs.get(p.songId); if(!song)throw Error('请先选择曲谱。'); return song; }
 async function dispatch(method,p) {
