@@ -30,6 +30,14 @@ jobs:
           $release = Get-ChildItem dist/releases -Directory | Select-Object -First 1
           ./scripts/verify-install.ps1 -ReleaseDirectory $release.FullName -InstallDirectory "$env:RUNNER_TEMP\Genshin MIDI Player"
       - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: installation-diagnostics
+          path: |
+            artifacts/install-verification/*/*.log
+            artifacts/**/desktop-smoke.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-release
           path: dist/releases/

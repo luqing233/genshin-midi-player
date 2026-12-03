@@ -20,8 +20,14 @@ $productKey = 'HKLM:\SOFTWARE\GenshinMidiPlayer'
 $legacyKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GenshinMidiPlayer'
 $uninstallKey = $legacyKey + '_is1'
 $desktopLink = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) '风物琴师.lnk'
+function ShortcutTarget([string]$link) {
+    if (!(Test-Path -LiteralPath $link)) { return $null }
+    $folder = (New-Object -ComObject Shell.Application).NameSpace((Split-Path $link -Parent))
+    $item = $folder.ParseName((Split-Path $link -Leaf))
+    return $item.ExtendedProperty('System.Link.TargetParsingPath')
+}
 $hadLink = Test-Path -LiteralPath $desktopLink
-if ($hadLink -and (New-Object -ComObject WScript.Shell).CreateShortcut($desktopLink).TargetPath -ne (Join-Path $target 'GenshinMidiPlayer.exe')) {
+if ($hadLink -and (ShortcutTarget $desktopLink) -ne (Join-Path $target 'GenshinMidiPlayer.exe')) {
     throw "Existing desktop shortcut belongs to another application: $desktopLink"
 }
 $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Genshin MIDI Player/风物琴师.lnk'
@@ -39,7 +45,8 @@ function SettingsHash {
 }
 $originalSettings = SettingsHash
 function RunInstaller([string]$program, [string]$arguments) {
-    $process = Start-Process -FilePath $program -ArgumentList $arguments -PassThru -WindowStyle Hidden
+    $log = Join-Path $work ("setup-" + [guid]::NewGuid().ToString('N') + '.log')
+    $process = Start-Process -FilePath $program -ArgumentList "$arguments /LOG=`"$log`"" -PassThru -WindowStyle Hidden
     if (!$process.WaitForExit(180000)) { throw "Timed out: $program (PID $($process.Id))" }
     if ($process.ExitCode -ne 0) { throw "$program returned $($process.ExitCode)" }
 }
@@ -60,9 +67,10 @@ function VerifyInstalled([bool]$desktopExpected, [string]$directory = $target) {
         (Split-Path $uninstaller -Leaf) -notmatch '^unins\d{3}\.exe$' -or !(Test-Path -LiteralPath $uninstaller) -or
         (Test-Path -LiteralPath $legacyKey) -or
         (Get-ItemProperty -LiteralPath $productKey).InstallDir -ne $directory) { throw 'Invalid uninstall registration.' }
-    if (!(Test-Path -LiteralPath $shortcut) -or (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $player) { throw 'Invalid Start menu shortcut.' }
+    $menuTarget = ShortcutTarget $shortcut
+    if ($menuTarget -ne $player) { throw "Start menu shortcut '$shortcut' targets '$menuTarget', expected '$player'." }
     if ((Test-Path -LiteralPath $desktopLink) -ne $desktopExpected) { throw 'Unexpected desktop shortcut state.' }
-    if ($desktopExpected -and (New-Object -ComObject WScript.Shell).CreateShortcut($desktopLink).TargetPath -ne $player) { throw 'Invalid desktop shortcut target.' }
+    if ($desktopExpected -and (ShortcutTarget $desktopLink) -ne $player) { throw "Invalid desktop shortcut target for '$desktopLink'." }
     foreach ($file in $payload) {
         $installed = Join-Path $directory $file.Relative
         if ((Get-FileHash -LiteralPath $installed).Hash -ne $file.Hash) { throw "Installed file differs: $installed" }
