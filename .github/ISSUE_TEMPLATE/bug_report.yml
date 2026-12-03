@@ -13,7 +13,7 @@ body:
     id: steps
     attributes:
       label: 复现步骤
-      description: 从打开应用开始，列出每一步操作。最好把使用的 MIDI 文件直接拖拽到本议题正文上传（单个文件最大 25MB）；不便公开时只需说明曲目名。
+      description: 从打开应用开始，列出每一步操作。最好把使用的 MIDI 文件直接拖拽到本议题正文上传（单个文件最大 25MB）。
     validations:
       required: true
   - type: textarea
