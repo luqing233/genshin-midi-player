@@ -8,6 +8,8 @@ permissions:
 jobs:
   package:
     runs-on: windows-latest
+    env:
+      GENSHIN_MIDI_ALLOW_NO_AUDIO_DEVICE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

@@ -48,14 +48,34 @@ public partial class MainWindow
         if (preview == null || Roll.Notes.Count == 0)
             throw new Exception("预览未生成。");
         var result = await engine!.Call("simulate", Options());
-        if (!File.Exists(result["path"]!.ToString()))
-            throw new Exception("试听文件未生成。");
+        var wavePath = result["path"]!.ToString();
+        using (var wave = File.OpenRead(wavePath))
+        {
+            var header = new byte[12];
+            wave.ReadExactly(header);
+            if (!header.AsSpan(0, 4).SequenceEqual("RIFF"u8) ||
+                !header.AsSpan(8, 4).SequenceEqual("WAVE"u8) || wave.Length <= 44)
+                throw new Exception("试听文件不是有效的 WAV 输出。");
+        }
         var opened = new TaskCompletionSource<bool>();
         audio.MediaOpened += (_, _) => opened.TrySetResult(true);
         audio.MediaFailed += (_, e) => opened.TrySetException(e.ErrorException);
-        audioFile = result["path"]!.ToString();
+        audioFile = wavePath;
         audio.Open(new Uri(audioFile));
-        await opened.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        bool audioDeviceAvailable = true;
+        try
+        {
+            await opened.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        catch (System.Runtime.InteropServices.COMException e) when (
+            e.HResult == unchecked((int)0xC00D11BA) &&
+            Environment.GetEnvironmentVariable("GENSHIN_MIDI_ALLOW_NO_AUDIO_DEVICE") == "1")
+        {
+            // Hosted Windows runners can render WAV files without a playback device.
+            audio.Close();
+            audioFile = null;
+            audioDeviceAvailable = false;
+        }
         await Seek(16000);
         bool preserved = !playing;
         timer.Stop();
@@ -74,12 +94,15 @@ public partial class MainWindow
                 throw new Exception($"进度滑块与指示线未对齐：{thumbCenter.X} / {cursorX}");
         }
         await Seek(16000);
-        await TogglePlay();
-        Roll.PreviewScrub(32 + 0.25 * (Roll.ActualWidth - 40));
-        await Seek(position);
-        if (!playing)
-            throw new Exception("播放中定位改变了播放状态。");
-        await TogglePlay();
+        if (audioDeviceAvailable)
+        {
+            await TogglePlay();
+            Roll.PreviewScrub(32 + 0.25 * (Roll.ActualWidth - 40));
+            await Seek(position);
+            if (!playing)
+                throw new Exception("播放中定位改变了播放状态。");
+            await TogglePlay();
+        }
         await Seek(16000);
         if (Math.Abs(SongListRow.ActualHeight / TrackListRow.ActualHeight - 7.0 / 3) > 0.02)
             throw new Exception("音轨区域默认比例错误。");
@@ -133,7 +156,8 @@ public partial class MainWindow
             audio = result["path"]!.ToString(),
             pausedSeekPreserved = preserved,
             scrubProgressSynchronized = true,
-            playingSeekPreserved = true,
+            audioDeviceAvailable,
+            playingSeekPreserved = audioDeviceAvailable ? true : (bool?)null,
             trackAreaRatio = 0.3,
             songListLoadingAppearanceStable = true
         });

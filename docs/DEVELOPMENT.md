@@ -44,6 +44,8 @@ $version = (Get-Content engine/package.json -Raw | ConvertFrom-Json).version
 
 检查覆盖文件哈希、便携与安装版启动、自定义目录、开始菜单、桌面快捷方式、卸载和用户数据保留。已有安装时，使用已登记路径并显式传入 `-UpgradeInstalled`，该模式会升级、临时卸载并装回新版。日志位于 `artifacts/install-verification`。
 
+GitHub 托管的 Windows 可能没有音频输出设备。发布工作流遇到该设备错误时，仍运行音色渲染、界面和安装验证，并在报告中将 `audioDeviceAvailable` 记为 `false`、`playingSeekPreserved` 记为 `null`。本地脚本默认要求实际播放检查通过。
+
 ## 维护者发布
 
 1. 在准备发布的提交上完成上面的测试和安装验证。将版本号与标签 `vX.Y.Z` 对齐。
