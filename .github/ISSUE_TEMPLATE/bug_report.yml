@@ -1,0 +1,55 @@
+name: 缺陷报告
+description: 播放、转谱或安装出现问题时提交
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？如果界面表现异常，请附截图。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开应用开始，列出每一步操作。注明使用的 MIDI 文件（可只说曲目名）。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: dropdown
+    id: playback-mode
+    attributes:
+      label: 演奏方式
+      options:
+        - 前台演奏
+        - 后台演奏
+        - 未演奏就出错
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: 应用版本
+      description: 安装包版本号，例如 0.3.3。
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows 版本
+      description: 在“设置 - 系统 - 关于”或 `winver` 中查看，例如 Windows 11 24H2。
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 附加信息
+      description: 报错截图、应用日志或其他有助于排查的内容。
+    validations:
+      required: false
