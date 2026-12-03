@@ -42,7 +42,9 @@ try {
   const preview = await call('preview', options);
   assert.ok(preview.notes.length);
   assert.ok(preview.displayNotes.length >= preview.notes.length);
-  await assert.rejects(call('play', options), /禁止/);
+  for (const method of ['play', 'resume', 'seek', 'restart']) {
+    await assert.rejects(call(method, options), /禁止/);
+  }
   const wave = await call('simulate', options);
   assert.equal(fs.readFileSync(wave.path).toString('ascii', 0, 4), 'RIFF');
   await call('shutdown');

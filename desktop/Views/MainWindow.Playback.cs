@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -38,25 +39,60 @@ public partial class MainWindow
             }
             catch (Exception ex) { Status.Text = ex.Message; }
     }
-    private async void PlayClicked(object sender, RoutedEventArgs e) => await TogglePlay();
-    private async Task TogglePlay()
+    private async Task HandleHotkey(string key)
     {
-        if (song == null || rendering)
+        if (!ready || closed)
             return;
         try
         {
+            switch (key)
+            {
+                case "F8" when IsGame:
+                    await Stop();
+                    break;
+                case "F9" when PlayButton.IsEnabled:
+                    await TogglePlay();
+                    break;
+                case "F10":
+                case "F11":
+                    Speed.Value = Math.Clamp(Math.Round(Speed.Value + (key == "F10" ? -0.1 : 0.1), 2), Speed.Minimum, Speed.Maximum);
+                    break;
+                case "F12" when IsGame && PlayButton.IsEnabled && !rendering && Songs.IsEnabled:
+                    await Stop();
+                    if (IsGame)
+                        await TogglePlay();
+                    break;
+            }
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+    private async void PlayClicked(object sender, RoutedEventArgs e) => await TogglePlay();
+    private async Task TogglePlay()
+    {
+        if (song == null || rendering || !Songs.IsEnabled)
+            return;
+        try
+        {
+            rendering = true;
+            PlayButton.IsEnabled = false;
             if (IsGame)
             {
+                gameClockVersion++;
+                JsonNode status;
                 if (gameState == "playing" || gameState == "countdown")
-                    await engine!.Call("pause");
+                    status = await engine!.Call("pause");
                 else if (gameState == "paused")
-                    await engine!.Call("resume");
+                    status = await engine!.Call("resume");
                 else
                 {
+                    if (gameState == "finished" || position >= duration)
+                        position = 0;
                     var args = System.Text.Json.JsonSerializer.SerializeToNode(Options())!;
                     args["startOffsetMs"] = position;
-                    await engine!.Call("play", args);
+                    status = await engine!.Call("play", args);
                 }
+                gameState = status["state"]!.ToString();
+                PlayButton.Content = gameState is "playing" or "countdown" ? "暂停演奏" : gameState == "paused" ? "继续演奏" : "开始演奏";
                 return;
             }
             if (playing)
@@ -75,8 +111,6 @@ public partial class MainWindow
             if (audioFile == null)
             {
                 int version = revision;
-                rendering = true;
-                PlayButton.IsEnabled = false;
                 Status.Text = "正在生成实录音色试听…";
                 var result = await engine!.Call("simulate", Options());
                 if (version != revision || closed)
@@ -188,6 +222,24 @@ public partial class MainWindow
         UpdateFrame();
     }
 
+    private static string GameStatusText(JsonNode status)
+    {
+        if (status["lastError"]?.ToString() is { Length: > 0 } error)
+            return error;
+        string state = status["state"]!.ToString();
+        if (state == "countdown")
+            return $"{status["countdownRemainingMs"]} 秒后后台演奏 · 请进入乐器界面，勿最小化原神 · F8 停止 · F9 开始/暂停 · F10/F11 速度 ±0.1×";
+        string label = state switch
+        {
+            "playing" => "后台演奏中",
+            "paused" => "演奏已暂停",
+            "finished" => "演奏结束",
+            "stopped" => "演奏已停止",
+            _ => "后台键盘演奏就绪"
+        };
+        return $"{label} · 可操作其他软件，勿最小化原神 · F8 停止 · F9 开始/暂停 · F10/F11 速度 ±0.1×";
+    }
+
     private async Task Tick()
     {
         if (closed || !IsGame || polling || Roll.IsDragging || progressDragging)
@@ -210,8 +262,8 @@ public partial class MainWindow
                 if (!advancing)
                     MovePlaybackPosition(gameAnchorPosition);
             }
-            PlayButton.Content = gameState == "playing" ? "暂停演奏" : gameState == "paused" ? "继续演奏" : "开始演奏";
-            Status.Text = gameState == "countdown" ? $"{s["countdownRemainingMs"]} 秒后开始，请切换到原神 · F8 停止" : s["lastError"]?.ToString() ?? $"{gameState} · F8 停止";
+            PlayButton.Content = gameState is "playing" or "countdown" ? "暂停演奏" : gameState == "paused" ? "继续演奏" : "开始演奏";
+            Status.Text = GameStatusText(s);
         }
         catch (Exception ex) { SetFrameRendering(false); Status.Text = ex.Message; }
         finally { polling = false; }

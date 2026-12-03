@@ -9,24 +9,30 @@ import {INSTRUMENTS,publicInstrument} from './instruments.js';
 import {SongPreparationCache} from './prepare-song.js';
 import {inspectionNotes} from './preview-notes.js';
 import {Player} from './player.js';
+import {HotkeyBridge} from './keyboard.js';
 import {suggestTranspose} from './score-transpose.js';
 
 // No HTTP server: only the owning desktop process can send commands.
 console.log = console.error;
 const scores = new SongPreparationCache();
-const player = new Player({prepareSong:(song,options)=>scores.prepare(song,options),createHotkeyBridge:process.env.NO_INPUT !== '1'});
+const player = new Player({prepareSong:(song,options)=>scores.prepare(song,options),createHotkeyBridge:false});
+const hotkeys = new HotkeyBridge({onHotkey:key=>{
+  // Emergency stop must not wait for the desktop UI dispatcher.
+  if(key==='F8')player.stop('hotkey');
+  process.stdout.write(JSON.stringify({event:'hotkey',key})+'\n');
+}});
 const songs = new Map();
 const workers = new Set();
 const cache = defaultCacheDir();
 fs.mkdirSync(cache,{recursive:true});
 sweepCache(cache);
-const defaults = {arrangementMode:'full',transpose:0,speed:1,leadIn:3,cleanArtifacts:false,harmonyMode:'none',playbackMode:'sustain',inputMethod:'scancode',semitoneMode:'lower',rangeMode:'fold',ignorePercussion:true};
+const defaults = {arrangementMode:'full',transpose:0,speed:1,leadIn:3,cleanArtifacts:false,harmonyMode:'none',playbackMode:'sustain',inputMethod:'background',semitoneMode:'lower',rangeMode:'fold',ignorePercussion:true};
 function songFor(p) { const song=songs.get(p.songId); if(!song)throw Error('请先选择曲谱。'); return song; }
 async function dispatch(method,p) {
-  if (process.env.NO_INPUT==='1' && ['play','resume','seek'].includes(method)) throw Error('离线验证模式禁止键盘输出。');
+  if (process.env.NO_INPUT==='1' && ['play','resume','seek','restart'].includes(method)) throw Error('离线验证模式禁止键盘输出。');
   const options={...defaults,...p};
   switch(method) {
-    case 'init': return {instruments:INSTRUMENTS.map(publicInstrument),offline:process.env.NO_INPUT==='1'};
+    case 'init': if(p.hotkeys===true)hotkeys.start();return {instruments:INSTRUMENTS.map(publicInstrument),offline:process.env.NO_INPUT==='1'};
     case 'load': {
       const file=path.resolve(p.path);
       if(!/\.midi?$/i.test(file)||fs.statSync(file).size>24*1024*1024)throw Error('请选择不超过 24 MB 的 MIDI 文件。');
@@ -62,6 +68,7 @@ async function dispatch(method,p) {
     case 'play': {const song=songFor(p);return player.play({song,songId:song.id,title:song.name,instrumentId:p.instrumentId,options});}
     case 'pause': return player.pause();
     case 'resume': return player.resume();
+    case 'restart': return player.restart();
     case 'stop': player.stop('user');return player.getStatus();
     case 'speed': return player.setSpeed(p.speed);
     case 'seek': return player.seek(p.sourceTimeMs);
@@ -70,7 +77,7 @@ async function dispatch(method,p) {
   }
 }
 let closing=false;
-function shutdown(){if(closing)return;closing=true;player.dispose();for(const w of workers)w.terminate();setTimeout(()=>process.exit(0),100);}
+function shutdown(){if(closing)return;closing=true;hotkeys.dispose();player.dispose();for(const w of workers)w.terminate();setTimeout(()=>process.exit(0),100);}
 readline.createInterface({input:process.stdin}).on('line',async line=>{
   let id;
   try {const req=JSON.parse(line);id=req.id;const result=await dispatch(req.method,req.params??{});process.stdout.write(JSON.stringify({id,result})+'\n');}

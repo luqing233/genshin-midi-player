@@ -58,6 +58,7 @@ test("pauses and resumes from the current musical position", async () => {
   let now = 1000;
   const keyboard = {
     ensureStarted: async () => {},
+    prepare: async () => {},
     applyFrame: async () => {},
     releaseAll: async () => {},
     dispose() {},
@@ -102,4 +103,112 @@ test("pauses and resumes from the current musical position", async () => {
   } finally {
     player.dispose();
   }
+});
+
+function inputFixture() {
+  const frames = [];
+  const preparations = [];
+  let releases = 0;
+  const keyboard = {
+    ensureStarted: async () => {},
+    prepare: async method => { preparations.push(method); },
+    applyFrame: async (...frame) => { frames.push(frame); },
+    releaseAll: async () => { releases++; },
+    dispose() {},
+  };
+  const player = new Player({ keyboard, createHotkeyBridge: false });
+  const request = {
+    song: { durationMs: 5000, tracks: [{ index: 0 }], notes: [
+      { midi: 60, startMs: 0, durationMs: 5000, velocity: 100, track: 0, channel: 0 },
+    ] },
+    songId: "background-input", instrumentId: "windsong-lyre", options: { leadIn: 0 },
+  };
+  return { player, keyboard, request, frames, preparations, get releases() { return releases; } };
+}
+
+test("play and resume prepare background input; pause and stop release held keys", async () => {
+  const f = inputFixture();
+  try {
+    await f.player.play(f.request);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(f.preparations, ["background"]);
+    assert.ok(f.frames.length > 0);
+    assert.equal(f.frames[0][2], "background");
+    assert.equal(f.player.getStatus().inputMethod, "background");
+    const releases = f.releases;
+    f.player.pause();
+    assert.equal(f.player.state, "paused");
+    assert.equal(f.player.heldCounts.size, 0);
+    assert.ok(f.releases > releases);
+    await f.player.resume();
+    assert.deepEqual(f.preparations, ["background", "background"]);
+    f.player.stop();
+    assert.equal(f.player.state, "stopped");
+  } finally { f.player.dispose(); }
+});
+
+test("stop while target selection is pending prevents playback from starting later", async () => {
+  const f = inputFixture();
+  let selected;
+  f.keyboard.prepare = () => new Promise(resolve => { selected = resolve; });
+  try {
+    const starting = f.player.play(f.request);
+    f.player.stop();
+    selected();
+    await starting;
+    assert.notEqual(f.player.state, "playing");
+    assert.equal(f.player.timer, null);
+    assert.deepEqual(f.frames, []);
+  } finally { f.player.dispose(); }
+});
+
+test("native input errors stop countdown and clear held keys rather than silently dropping notes", async () => {
+  const f = inputFixture();
+  try {
+    await f.player.play({ ...f.request, options: { leadIn: 10 } });
+    f.keyboard.onError(new Error("原神已最小化"));
+    assert.equal(f.player.state, "stopped");
+    assert.equal(f.player.getStatus().lastStopReason, "input-error");
+    assert.equal(f.player.getStatus().lastError, "原神已最小化");
+    const releases = f.releases;
+    f.keyboard.onError(new Error("键盘目标未就绪"));
+    assert.equal(f.player.getStatus().lastError, "原神已最小化");
+    assert.equal(f.releases, releases);
+    assert.equal(f.player.timer, null);
+    assert.equal(f.player.heldCounts.size, 0);
+    assert.deepEqual(f.frames, []);
+  } finally { f.player.dispose(); }
+});
+
+test("rejected input frames stop playback and preserve the error for the desktop", async () => {
+  const f = inputFixture();
+  f.keyboard.applyFrame = async () => { throw new Error("target lost"); };
+  try {
+    await f.player.play(f.request);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(f.player.state, "stopped");
+    assert.equal(f.player.getStatus().lastError, "target lost");
+    assert.equal(f.player.heldCounts.size, 0);
+  } finally { f.player.dispose(); }
+});
+
+test("failed target selection never starts a playback timer", async () => {
+  const f = inputFixture();
+  f.keyboard.prepare = async () => { throw new Error("game missing"); };
+  try {
+    await assert.rejects(f.player.play(f.request), /game missing/);
+    assert.equal(f.player.timer, null);
+    assert.deepEqual(f.frames, []);
+    assert.equal(f.player.getStatus().lastError, "game missing");
+  } finally { f.player.dispose(); }
+});
+
+test("dry-run playback neither selects a window nor sends input frames", async () => {
+  const f = inputFixture();
+  try {
+    await f.player.play({ ...f.request, options: { leadIn: 0, dryRun: true } });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(f.preparations, []);
+    assert.deepEqual(f.frames, []);
+  } finally { f.player.dispose(); }
 });

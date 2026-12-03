@@ -18,6 +18,8 @@ export class Player extends EventEmitter {
   } = {}) {
     super();
     this.keyboard = keyboard;
+    this.playbackVersion = 0;
+    this.keyboard.onError = (error) => this.#inputFailed(error);
     this.prepareSong = prepareSong;
     this.now = now;
     this.state = "idle";
@@ -65,6 +67,7 @@ export class Player extends EventEmitter {
     { preserveOrigin = false } = {},
   ) {
     this.stop("replaced", { silent: true });
+    const version = this.playbackVersion;
     const requestedStartOffset = Math.max(0, Math.round(Number(options.startOffsetMs) || 0));
     if (!preserveOrigin) this.playStartOffsetMs = requestedStartOffset;
     this.lastPlayRequest = {
@@ -101,7 +104,14 @@ export class Player extends EventEmitter {
     this.pausedSourceTimeMs = this.startOffsetMs;
 
     if (!this.dryRun) {
-      await this.keyboard.ensureStarted();
+      try {
+        await this.keyboard.prepare(prepared.options.inputMethod);
+      } catch (error) {
+        if (version !== this.playbackVersion) return this.getStatus();
+        this.#inputFailed(error, version);
+        throw error;
+      }
+      if (version !== this.playbackVersion) return this.getStatus();
       this.hotkeys?.start();
     }
 
@@ -141,6 +151,7 @@ export class Player extends EventEmitter {
   #fireDueEvents() {
     if (this.state !== "playing") return;
     const elapsed = this.now() - this.startAt;
+    const version = this.playbackVersion;
     let fired = false;
 
     while (this.cursor < this.timeline.length && this.timeline[this.cursor].timeMs <= elapsed + 2) {
@@ -154,9 +165,7 @@ export class Player extends EventEmitter {
         if (!this.dryRun) {
           this.keyboard
             .applyFrame(releaseKeys, event.keys, this.lastPreparedOptions?.inputMethod)
-            .catch((error) => {
-              this.lastError = error.message;
-            });
+            .catch((error) => this.#inputFailed(error, version));
         }
         this.cursor += 1;
         fired = true;
@@ -190,9 +199,7 @@ export class Player extends EventEmitter {
             event.onKeys,
             this.lastPreparedOptions?.inputMethod,
           )
-          .catch((error) => {
-            this.lastError = error.message;
-          });
+          .catch((error) => this.#inputFailed(error, version));
       }
       this.cursor += 1;
       fired = true;
@@ -204,6 +211,12 @@ export class Player extends EventEmitter {
     }
 
     this.#scheduleNext();
+  }
+
+  #inputFailed(error, version = this.playbackVersion) {
+    if (version !== this.playbackVersion || this.lastError) return;
+    this.lastError = error.message;
+    this.stop("input-error");
   }
 
   #finish() {
@@ -221,6 +234,7 @@ export class Player extends EventEmitter {
     if (this.state !== "playing" && this.state !== "countdown") {
       return this.getStatus();
     }
+    this.playbackVersion++;
     this.pausedSourceTimeMs = this.getStatus().sourceTimeMs;
     clearTimeout(this.timer);
     this.timer = null;
@@ -274,6 +288,12 @@ export class Player extends EventEmitter {
     if (this.state === "paused") return this.resume();
     if (this.state === "playing" || this.state === "countdown") {
       return this.pause();
+    }
+    if (this.lastPlayRequest) {
+      return this.play({
+        ...this.lastPlayRequest,
+        options: { ...this.lastPlayRequest.options, startOffsetMs: this.playStartOffsetMs },
+      });
     }
     return this.getStatus();
   }
@@ -346,16 +366,16 @@ export class Player extends EventEmitter {
       this.stop("hotkey");
     } else if (key === "F9") {
       this.togglePause().catch(reportError);
-    } else if (key === "F10") {
-      this.seekRelative(-5000).catch(reportError);
-    } else if (key === "F11") {
-      this.seekRelative(5000).catch(reportError);
+    } else if (key === "F10" || key === "F11") {
+      const step = key === "F10" ? -0.1 : 0.1;
+      this.setSpeed(Math.round((this.getStatus().speed + step) * 100) / 100);
     } else if (key === "F12") {
       this.restart().catch(reportError);
     }
   }
 
   stop(reason = "user", { silent = false } = {}) {
+    this.playbackVersion++;
     clearTimeout(this.timer);
     this.timer = null;
     const wasActive =
@@ -435,6 +455,7 @@ export class Player extends EventEmitter {
 
   dispose() {
     this.stop("shutdown");
+    this.keyboard.onError = null;
     this.keyboard.dispose();
     this.hotkeys?.dispose();
   }

@@ -59,13 +59,14 @@ public partial class MainWindow : Window
         try
         {
             engine = new EngineClient(smoke || Environment.GetCommandLineArgs().Contains("--offline"));
-            var init = await engine.Call("init");
+            engine.Hotkey += key => Dispatcher.InvokeAsync(() => _ = HandleHotkey(key));
+            var init = await engine.Call("init", new { hotkeys = !smoke });
             Instrument.ItemsSource = init["instruments"]!.AsArray().Select(n => new InstrumentItem(n!["id"]!.ToString(), n["name"]!.ToString(), n.DeepClone())).ToList();
             Instrument.SelectedIndex = 0;
             ready = true;
             BuildKeys();
             Connection.Text = smoke ? "原生桌面 · 离线验证" : "原生桌面 · 本地引擎";
-            Status.Text = "就绪 · F8 停止游戏演奏";
+            Status.Text = "就绪 · F9 开始/暂停 · F10/F11 速度 ±0.1× · F8 停止游戏演奏";
             string? folder = smoke ? null : LibrarySettings.ReadFolder();
             if (folder != null && Directory.Exists(folder))
                 LoadFolder(folder);

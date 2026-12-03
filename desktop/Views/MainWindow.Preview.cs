@@ -12,6 +12,7 @@ public partial class MainWindow
         if (!ready || song == null)
             return;
         int version = ++revision;
+        PlayButton.IsEnabled = false;
         audio.Close();
         audioFile = null;
         playing = false;
@@ -19,8 +20,9 @@ public partial class MainWindow
         PlayButton.Content = IsGame ? "开始演奏" : "开始试听";
         try
         {
-            if (gameState is "playing" or "paused" or "countdown")
-                await engine!.Call("stop");
+            gameClockVersion++;
+            await engine!.Call("stop");
+            gameState = "idle";
             var next = await engine!.Call("preview", Options());
             if (version != revision || closed)
                 return;

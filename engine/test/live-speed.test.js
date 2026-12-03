@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player } from '../src/player.js';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { setAudioSpeed } from '../test-support/browser/audio-speed.js';
 import { simulationFrame } from '../test-support/browser/simulation-timeline.js';
 
@@ -10,6 +11,7 @@ function fixture() {
   let releases = 0;
   const player = new Player({ now: () => now, createHotkeyBridge: false, keyboard: {
     ensureStarted: async () => {},
+    prepare: async () => {},
     applyFrame: async (...frame) => frames.push(frame),
     releaseAll: async () => { releases++; }, dispose() {},
   }});
@@ -77,6 +79,78 @@ test('countdown speed changes do not restart countdown or emit keys', async () =
     assert.equal(status.countdownRemainingMs, 9);
     assert.equal(f.player.countdownEndsAt, end);
     assert.equal(status.sourceTimeMs, 0);
+    assert.equal(f.frames.length, 0);
+  } finally { f.player.dispose(); }
+});
+
+test('F9 pauses, resumes and starts again after F8 without seeking to a stale pause offset', async () => {
+  const f = fixture();
+  try {
+    f.player.handleHotkey('F9');
+    await nextTurn();
+    assert.equal(f.player.state, 'idle');
+    await f.player.play({ ...f.request, options: { ...f.request.options, startOffsetMs: 500 } });
+    f.advance(1000);
+    f.player.handleHotkey('F9');
+    assert.equal(f.player.state, 'paused');
+    assert.equal(f.player.getStatus().sourceTimeMs, 1500);
+    f.player.handleHotkey('F9');
+    await nextTurn();
+    assert.equal(f.player.state, 'playing');
+    assert.equal(f.player.getStatus().sourceTimeMs, 1500);
+    f.player.handleHotkey('F8');
+    assert.equal(f.player.state, 'stopped');
+    f.player.handleHotkey('F9');
+    await nextTurn();
+    assert.equal(f.player.state, 'playing');
+    assert.equal(f.player.getStatus().sourceTimeMs, 500);
+  } finally { f.player.dispose(); }
+});
+
+test('F10 and F11 change speed by 0.1 without seeking or retriggering held notes', async () => {
+  const f = fixture();
+  try {
+    await f.player.play(f.request);
+    await new Promise(resolve => setTimeout(resolve, 15));
+    f.advance(2500);
+    const before = f.player.getStatus(), held = [...f.player.heldCounts];
+    const frames = f.frames.length, releases = f.releases;
+    f.player.handleHotkey('F10');
+    assert.equal(f.player.getStatus().speed, .9);
+    f.player.handleHotkey('F11');
+    assert.equal(f.player.getStatus().speed, 1);
+    for (let i = 0; i < 20; i++) {
+      f.player.handleHotkey('F11');
+      f.player.handleHotkey('F10');
+    }
+    assert.equal(f.player.getStatus().speed, 1);
+    assert.equal(f.player.getStatus().sourceTimeMs, before.sourceTimeMs);
+    assert.equal(f.player.getStatus().groupIndex, before.groupIndex);
+    assert.deepEqual([...f.player.heldCounts], held);
+    assert.equal(f.frames.length, frames);
+    assert.equal(f.releases, releases);
+    f.player.setSpeed(1.25);
+    f.player.handleHotkey('F10');
+    assert.equal(f.player.getStatus().speed, 1.15);
+    f.player.handleHotkey('F11');
+    assert.equal(f.player.getStatus().speed, 1.25);
+  } finally { f.player.dispose(); }
+});
+
+test('speed hotkeys clamp to slider limits and preserve paused or countdown state', async () => {
+  const f = fixture();
+  try {
+    await f.player.play({ ...f.request, options: { ...f.request.options, leadIn: 10 } });
+    const end = f.player.countdownEndsAt;
+    for (let i = 0; i < 30; i++) f.player.handleHotkey('F10');
+    assert.equal(f.player.getStatus().speed, .5);
+    assert.equal(f.player.state, 'countdown');
+    assert.equal(f.player.countdownEndsAt, end);
+    f.player.handleHotkey('F9');
+    assert.equal(f.player.state, 'paused');
+    for (let i = 0; i < 30; i++) f.player.handleHotkey('F11');
+    assert.equal(f.player.getStatus().speed, 2.5);
+    assert.equal(f.player.state, 'paused');
     assert.equal(f.frames.length, 0);
   } finally { f.player.dispose(); }
 });

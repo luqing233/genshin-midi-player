@@ -95,7 +95,7 @@
                         <StackPanel Orientation="Horizontal">
                             <ListBox x:Name="Mode" Style="{StaticResource ModeTabs}" ItemContainerStyle="{StaticResource ModeTab}" SelectionChanged="ModeChanged" SelectedIndex="0">
                                 <ListBoxItem Content="试听" />
-                                <ListBoxItem Content="实际演奏" />
+                                <ListBoxItem Content="实际演奏" ToolTip="后台键盘演奏：原神停在乐器界面且勿最小化，可操作其他软件；请以管理员身份运行。F8 停止。" />
                             </ListBox>
                             <Button x:Name="StopButton" Content="停止" Click="StopClicked" Margin="10,0,0,0">
                                 <Button.Style>
@@ -109,7 +109,7 @@
                                 </Button.Style>
                             </Button>
                         </StackPanel>
-                        <Button x:Name="PlayButton" Content="开始试听" Click="PlayClicked" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Right" IsEnabled="False" />
+                        <Button x:Name="PlayButton" Content="开始试听" Click="PlayClicked" ToolTip="F9 开始 / 暂停 / 继续（支持后台快捷键）" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Right" IsEnabled="False" />
                     </DockPanel>
                 </Border>
                 <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="12,10" Margin="0,12,0,0">
@@ -121,7 +121,7 @@
                         </ComboBox>
                         <ComboBox x:Name="Instrument" DisplayMemberPath="Name" SelectionChanged="SettingsChanged" Margin="0,0,18,0" />
                         <TextBlock Text="速度" Foreground="{StaticResource Muted}" />
-                        <Slider x:Name="Speed" Minimum="0.5" Maximum="2.5" Value="1" Width="100" Margin="10,0" VerticalAlignment="Center" ValueChanged="SpeedChanged" />
+                        <Slider x:Name="Speed" Minimum="0.5" Maximum="2.5" Value="1" ToolTip="F10 减慢 0.1 倍 / F11 加快 0.1 倍" Width="100" Margin="10,0" VerticalAlignment="Center" ValueChanged="SpeedChanged" />
                         <TextBlock x:Name="SpeedLabel" Text="1.00×" Width="55" />
                         <TextBlock x:Name="TransposeLabel" Text="自动移调" Foreground="{StaticResource Muted}" Margin="12,0,0,0" />
                     </WrapPanel>

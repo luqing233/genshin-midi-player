@@ -12,6 +12,7 @@ public sealed class EngineClient : IDisposable
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonNode>> pending = new();
     private readonly SemaphoreSlim writer = new(1, 1);
     private int sequence;
+    public event Action<string>? Hotkey;
     public EngineClient(bool offline)
     {
         string root = FindRoot();
@@ -43,6 +44,11 @@ public sealed class EngineClient : IDisposable
                 while (await process.StandardOutput.ReadLineAsync() is { } line)
                 {
                     var msg = JsonNode.Parse(line)!;
+                    if (msg["event"]?.ToString() == "hotkey")
+                    {
+                        Hotkey?.Invoke(msg["key"]!.ToString());
+                        continue;
+                    }
                     int id = msg["id"]!.GetValue<int>();
                     if (pending.TryRemove(id, out var task))
                     {

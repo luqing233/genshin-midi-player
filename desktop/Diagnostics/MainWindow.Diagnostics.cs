@@ -96,14 +96,46 @@ public partial class MainWindow
         await Seek(16000);
         if (audioDeviceAvailable)
         {
-            await TogglePlay();
+            Songs.IsEnabled = false;
+            await HandleHotkey("F9");
+            if (playing)
+                throw new Exception("换曲期间的 F9 启动了旧曲目。");
+            Songs.IsEnabled = true;
+            await HandleHotkey("F9");
+            if (!playing)
+                throw new Exception("F9 未开始当前曲目试听。");
             Roll.PreviewScrub(32 + 0.25 * (Roll.ActualWidth - 40));
             await Seek(position);
             if (!playing)
                 throw new Exception("播放中定位改变了播放状态。");
-            await TogglePlay();
+            await HandleHotkey("F9");
+            if (playing)
+                throw new Exception("F9 未暂停试听。");
+            await HandleHotkey("F9");
+            if (!playing)
+                throw new Exception("F9 未继续试听。");
+            await HandleHotkey("F11");
+            if (!playing || Math.Abs(Speed.Value - 1.1) > 0.001 || Math.Abs(audio.SpeedRatio - 1.1) > 0.001)
+                throw new Exception("播放中快捷键变速未同步音频速度。");
+            await HandleHotkey("F9");
         }
         await Seek(16000);
+        Speed.Value = 1.25;
+        await HandleHotkey("F10");
+        if (Math.Abs(Speed.Value - 1.15) > 0.001 || SpeedLabel.Text != $"{1.15:0.00}×" || playing || position != 16000)
+            throw new Exception("F10 未减慢 0.1 倍，或改变了暂停位置。");
+        await HandleHotkey("F11");
+        if (Math.Abs(Speed.Value - 1.25) > 0.001 || SpeedLabel.Text != $"{1.25:0.00}×")
+            throw new Exception("F11 未加快 0.1 倍或未同步速度显示。");
+        Speed.Value = Speed.Minimum;
+        await HandleHotkey("F10");
+        if (Speed.Value != Speed.Minimum)
+            throw new Exception("F10 超出速度下限。");
+        Speed.Value = Speed.Maximum;
+        await HandleHotkey("F11");
+        if (Speed.Value != Speed.Maximum)
+            throw new Exception("F11 超出速度上限。");
+        Speed.Value = 1;
         if (Math.Abs(SongListRow.ActualHeight / TrackListRow.ActualHeight - 7.0 / 3) > 0.02)
             throw new Exception("音轨区域默认比例错误。");
         UpdateLayout();
@@ -139,6 +171,43 @@ public partial class MainWindow
         SongListRow.Height = new GridLength(7, GridUnitType.Star);
         TrackListRow.Height = new GridLength(3, GridUnitType.Star);
         UpdateLayout();
+        Mode.SelectedIndex = 1;
+        await Stop();
+        gameState = "paused";
+        var refreshing = RefreshPreview();
+        if (PlayButton.IsEnabled)
+            throw new Exception("刷新编排期间仍能触发演奏。");
+        await refreshing;
+        if (gameState != "idle")
+            throw new Exception("刷新编排后仍保留旧的暂停状态。");
+        await Tick();
+        timer.Stop();
+        if (!Status.Text.Contains("勿最小化原神") || !Status.Text.Contains("可操作其他软件"))
+            throw new Exception("后台演奏提示未显示。");
+        var countdownStatus = System.Text.Json.Nodes.JsonNode.Parse("{\"state\":\"countdown\",\"countdownRemainingMs\":3}")!;
+        if (!GameStatusText(countdownStatus).Contains("3 秒后后台演奏"))
+            throw new Exception("后台演奏倒计时提示错误。");
+        countdownStatus["lastError"] = "原神窗口已失效";
+        if (GameStatusText(countdownStatus) != "原神窗口已失效")
+            throw new Exception("键盘错误被倒计时提示覆盖。");
+        bool inputBlocked = false;
+        try { await engine!.Call("play", Options()); }
+        catch (Exception e) when (e.Message.Contains("离线验证模式禁止键盘输出")) { inputBlocked = true; }
+        if (!inputBlocked)
+            throw new Exception("离线模式未阻止实际演奏。");
+        gameState = "finished";
+        position = duration;
+        await HandleHotkey("F9");
+        if (!Status.Text.Contains("离线验证模式禁止键盘输出"))
+            throw new Exception("F9 未走离线演奏保护。");
+        if (position != 0)
+            throw new Exception("播放结束后的 F9 未从头开始。");
+        Status.Text = "重播保护检查";
+        await HandleHotkey("F12");
+        if (!Status.Text.Contains("离线验证模式禁止键盘输出"))
+            throw new Exception("F12 未走离线演奏保护。");
+        await Tick();
+        UpdateLayout();
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(this);
         string screenshot = Path.Combine(SmokeDirectory, "desktop.png");
@@ -159,7 +228,12 @@ public partial class MainWindow
             audioDeviceAvailable,
             playingSeekPreserved = audioDeviceAvailable ? true : (bool?)null,
             trackAreaRatio = 0.3,
-            songListLoadingAppearanceStable = true
+            songListLoadingAppearanceStable = true,
+            backgroundKeyboardHintsVerified = true,
+            gameInputBlocked = inputBlocked,
+            playbackHotkeysVerified = audioDeviceAvailable ? true : (bool?)null,
+            speedHotkeysVerified = true,
+            hotkeyGameInputBlocked = true
         });
         Application.Current.Shutdown();
     }

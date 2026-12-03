@@ -18,7 +18,7 @@ const DEFAULT_OPTIONS = {
   arrangementMode: "direct",
   harmonyMode: "none",
   playbackMode: "sustain",
-  inputMethod: "scancode",
+  inputMethod: "background",
   ignorePercussion: true,
   dryRun: false,
   selectedTracks: null,
@@ -45,7 +45,7 @@ export function normalizeOptions(options = {}) {
     "ninthOctave",
     "power",
   ]);
-  const inputMethods = new Set(["scancode", "virtual"]);
+  const inputMethods = new Set(["background", "scancode", "virtual"]);
   const selectedTracks = Array.isArray(options.selectedTracks)
     ? [...new Set(options.selectedTracks.map(Number).filter(Number.isInteger))]
     : null;
