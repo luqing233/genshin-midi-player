@@ -1,23 +1,63 @@
-name: Release check
+name: Release
 
 on: workflow_dispatch
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   package:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact_digest: ${{ steps.artifact.outputs.artifact-digest }}
     env:
       GENSHIN_MIDI_ALLOW_NO_AUDIO_DEVICE: '1'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check version and prevent duplicate releases
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+
+          const version = JSON.parse(fs.readFileSync('engine/package.json', 'utf8')).version;
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          const versions = [...fs.readFileSync('desktop/GenshinMidiPlayer.csproj', 'utf8').matchAll(/<Version>([^<]+)<\/Version>/g)];
+          assert.equal(versions.length, 1);
+          assert.equal(versions[0][1], version, 'Desktop and engine versions must match');
+          for (const endpoint of [`git/ref/tags/v${version}`, `releases/tags/v${version}`]) {
+            try {
+              execFileSync('gh', ['api', `repos/${process.env.GITHUB_REPOSITORY}/${endpoint}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+            } catch (error) {
+              if (String(JSON.parse(error.stdout || '{}').status) === '404') continue;
+              throw error;
+            }
+            throw new Error(`Version v${version} already exists; refusing to overwrite ${endpoint}`);
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+          NODE
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify offline engine protocol
+        run: node scripts/check-rpc.mjs
       - name: Build and package
         shell: powershell
         run: |
@@ -26,9 +66,10 @@ jobs:
           ./scripts/package.ps1
       - name: Verify installation lifecycle
         shell: powershell
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $release = Get-ChildItem dist/releases -Directory | Select-Object -First 1
-          ./scripts/verify-install.ps1 -ReleaseDirectory $release.FullName -InstallDirectory "$env:RUNNER_TEMP\Genshin MIDI Player"
+          ./scripts/verify-install.ps1 -ReleaseDirectory "dist/releases/$env:RELEASE_VERSION" -InstallDirectory "$env:RUNNER_TEMP\Genshin MIDI Player"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -38,6 +79,19 @@ jobs:
             artifacts/**/desktop-smoke.json
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
+        id: artifact
         with:
           name: windows-x64-release
           path: dist/releases/
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      version: ${{ needs.package.outputs.version }}
+      artifact_id: ${{ needs.package.outputs.artifact_id }}
+      artifact_digest: ${{ needs.package.outputs.artifact_digest }}
