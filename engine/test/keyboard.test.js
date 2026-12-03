@@ -49,6 +49,39 @@ test("starts the Windows keyboard bridge without selecting a game or sending key
   }
 });
 
+test("slow Windows startup can become ready without selecting a target or sending keys", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { bridge, child, commands } = fixture({ ready: false });
+  try {
+    const started = bridge.ensureStarted();
+    t.mock.timers.tick(15_000);
+    assert.equal(child.killed, false);
+    assert.equal(bridge.ready, false);
+    assert.deepEqual(commands, []);
+    child.stdout.write("READY\n");
+    await started;
+    t.mock.timers.tick(30_000);
+    assert.equal(bridge.ready, true);
+    assert.equal(child.killed, false);
+    assert.deepEqual(commands, []);
+  } finally { bridge.dispose(); }
+});
+
+test("Windows startup still terminates after the bounded readiness timeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { bridge, child, commands } = fixture({ ready: false });
+  try {
+    const rejected = assert.rejects(bridge.ensureStarted(), /did not become ready/);
+    t.mock.timers.tick(29_999);
+    assert.equal(child.killed, false);
+    t.mock.timers.tick(1);
+    await rejected;
+    assert.equal(child.killed, true);
+    assert.equal(bridge.ready, false);
+    assert.deepEqual(commands, []);
+  } finally { bridge.dispose(); }
+});
+
 test("native background protocol uses only self-owned hidden windows", { skip: process.platform !== "win32" }, async () => {
   const { stdout } = await promisify(execFile)(process.env.POWERSHELL_PATH || "powershell.exe", [
     "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",

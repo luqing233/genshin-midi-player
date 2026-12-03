@@ -112,7 +112,7 @@ export class KeyboardBridge {
         settled = true;
         child.kill();
         reject(new Error("The Windows keyboard bridge did not become ready."));
-      }, 10_000);
+      }, 30_000);
 
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk) => {
