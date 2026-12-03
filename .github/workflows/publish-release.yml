@@ -1,22 +1,19 @@
 name: Publish verified release
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      tag:
-        description: Existing release tag with a prepared draft
+      version:
+        type: string
         required: true
-        default: v0.3.3
-      build_run_id:
-        description: Successful Release check run for the same commit
+      artifact_id:
+        type: string
         required: true
-        default: '47145822042'
+      artifact_digest:
+        type: string
+        required: true
 
 permissions: {}
-
-concurrency:
-  group: publish-${{ inputs.tag }}
-  cancel-in-progress: false
 
 jobs:
   publish:
@@ -28,13 +25,14 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.tag }}
-      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_ARTIFACT_ID: ${{ inputs.artifact_id }}
+      RELEASE_ARTIFACT_DIGEST: ${{ inputs.artifact_digest }}
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify, publish and download release assets
+      - name: Verify, prepare and publish release
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -44,10 +42,18 @@ jobs:
           import { createHash } from 'node:crypto';
           import { execFileSync } from 'node:child_process';
 
-          const { GITHUB_REPOSITORY: repo, RELEASE_TAG: tag, BUILD_RUN_ID: runId } = process.env;
-          assert.match(tag, /^v\d+\.\d+\.\d+$/);
+          const {
+            GITHUB_REPOSITORY: repo, GITHUB_SHA: commit, GITHUB_RUN_ID: runId,
+            RELEASE_VERSION: version, RELEASE_ARTIFACT_ID: artifactId,
+            RELEASE_ARTIFACT_DIGEST: artifactDigest
+          } = process.env;
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.match(commit, /^[a-f0-9]{40}$/);
           assert.match(runId, /^\d+$/);
-          const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
+          assert.match(artifactId, /^\d+$/);
+          assert.match(artifactDigest, /^[a-f0-9]{64}$/);
+          const tag = `v${version}`;
+          const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
           const api = endpoint => JSON.parse(gh('api', `repos/${repo}/${endpoint}`));
           const release = () => JSON.parse(gh('release', 'view', tag, '--repo', repo, '--json', 'tagName,isDraft,assets,url,body'));
           async function sha256(file) {
@@ -56,37 +62,25 @@ jobs:
             return hash.digest('hex');
           }
 
-          const commit = api(`commits/${tag}`).sha;
           const run = api(`actions/runs/${runId}`);
           assert.equal(run.workflow_id, api('actions/workflows/release.yml').id);
           assert.equal(run.head_repository.full_name, repo);
           assert.equal(run.head_sha, commit);
           assert.equal(run.event, 'workflow_dispatch');
-          assert.equal(run.status, 'completed');
-          assert.equal(run.conclusion, 'success');
-          const ci = api(`actions/workflows/ci.yml/runs?head_sha=${commit}&status=success&per_page=10`);
-          assert.ok(ci.workflow_runs.some(item => item.head_sha === commit && item.conclusion === 'success'));
-          const draft = release();
-          assert.equal(draft.tagName, tag);
-          assert.equal(draft.isDraft, true);
-          assert.ok(draft.body.trim(), 'Release notes must be prepared before publishing');
-          assert.equal(draft.assets.length, 0, 'Refuse to overwrite existing release assets');
-
-          const artifacts = api(`actions/runs/${runId}/artifacts`).artifacts.filter(item => item.name === 'windows-x64-release');
-          assert.equal(artifacts.length, 1);
-          const artifact = artifacts[0];
+          const artifact = api(`actions/artifacts/${artifactId}`);
+          assert.equal(artifact.name, 'windows-x64-release');
           assert.equal(artifact.expired, false);
+          assert.equal(String(artifact.workflow_run.id), runId);
           assert.equal(artifact.workflow_run.head_sha, commit);
-          assert.match(artifact.digest, /^sha256:[a-f0-9]{64}$/);
+          assert.equal(artifact.digest, `sha256:${artifactDigest}`);
           const archive = path.join(process.env.RUNNER_TEMP, 'verified-release.zip');
           const fd = fs.openSync(archive, 'wx');
           try {
-            execFileSync('gh', ['api', `repos/${repo}/actions/artifacts/${artifact.id}/zip`], { stdio: ['ignore', fd, 'inherit'] });
+            execFileSync('gh', ['api', `repos/${repo}/actions/artifacts/${artifactId}/zip`], { stdio: ['ignore', fd, 'inherit'] });
           } finally { fs.closeSync(fd); }
           assert.equal(fs.statSync(archive).size, artifact.size_in_bytes);
-          assert.equal(`sha256:${await sha256(archive)}`, artifact.digest);
+          assert.equal(await sha256(archive), artifactDigest);
 
-          const version = tag.slice(1);
           const base = `GenshinMidiPlayer-${version}-win-x64`;
           const binaries = [`${base}-Setup.exe`, `${base}-Portable.zip`];
           const names = [...binaries, 'SHA256SUMS.txt'];
@@ -120,6 +114,21 @@ jobs:
           const hashes = new Map();
           for (const name of names) hashes.set(name, await sha256(path.join(directory, name)));
 
+          for (const endpoint of [`git/ref/tags/${tag}`, `releases/tags/${tag}`]) {
+            try { api(endpoint); }
+            catch (error) {
+              if (String(JSON.parse(error.stdout || '{}').status) === '404') continue;
+              throw error;
+            }
+            throw new Error(`Version ${tag} already exists; refusing to overwrite ${endpoint}`);
+          }
+          gh('api', `repos/${repo}/git/refs`, '--method', 'POST', '-f', `ref=refs/tags/${tag}`, '-f', `sha=${commit}`);
+          gh('release', 'create', tag, '--repo', repo, '--verify-tag', '--target', commit, '--draft', '--generate-notes', '--title', `风物琴师 ${tag}`);
+          const draft = release();
+          assert.equal(draft.tagName, tag);
+          assert.equal(draft.isDraft, true);
+          assert.ok(draft.body.trim(), 'Generated release notes must not be empty');
+          assert.equal(draft.assets.length, 0, 'Refuse to overwrite existing release assets');
           gh('release', 'upload', tag, ...names.map(name => path.join(directory, name)), '--repo', repo);
           const uploaded = release();
           assert.equal(uploaded.isDraft, true);
@@ -129,13 +138,17 @@ jobs:
             assert.equal(asset.size, fs.statSync(path.join(directory, asset.name)).size);
             assert.equal(asset.digest, `sha256:${hashes.get(asset.name)}`);
           }
+          async function verifyDownload(folder) {
+            const downloaded = path.join(process.env.RUNNER_TEMP, folder);
+            gh('release', 'download', tag, '--repo', repo, '--dir', downloaded, '--pattern', '*');
+            assert.deepEqual(fs.readdirSync(downloaded).sort(), [...names].sort());
+            for (const name of names) assert.equal(await sha256(path.join(downloaded, name)), hashes.get(name));
+          }
+          await verifyDownload('draft-release');
           assert.equal(api(`commits/${tag}`).sha, commit);
           gh('release', 'edit', tag, '--repo', repo, '--target', commit, '--draft=false', '--latest');
           const published = release();
           assert.equal(published.isDraft, false);
-          const downloaded = path.join(process.env.RUNNER_TEMP, 'published-release');
-          gh('release', 'download', tag, '--repo', repo, '--dir', downloaded, '--pattern', '*');
-          assert.deepEqual(fs.readdirSync(downloaded).sort(), [...names].sort());
-          for (const name of names) assert.equal(await sha256(path.join(downloaded, name)), hashes.get(name));
+          await verifyDownload('published-release');
           console.log(JSON.stringify({ url: published.url, commit, assets: Object.fromEntries(hashes), publicDownloadVerified: true }, null, 2));
           NODE
