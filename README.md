@@ -4,7 +4,7 @@
 
 [下载最新版本](https://github.com/luqing233/genshin-midi-player/releases/latest) · [开发与贡献指南](docs/DEVELOPMENT.md) · [架构说明](docs/ARCHITECTURE.md) · [MIT 源码许可证](LICENSE)
 
-![播放器试听界面，可查看旋律、低音、播放进度和实时琴键](docs/images/main-window.png)
+![播放器试听界面，可查看旋律、低音、播放进度和实时琴键](docs/images/player-preview.png)
 
 ## 安装
 
