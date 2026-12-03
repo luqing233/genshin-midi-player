@@ -82,8 +82,7 @@ export function normalizeOptions(options = {}) {
   };
 }
 
-export function prepareMappedSong(song, options = {}) {
-  const normalized = normalizeOptions(options);
+function arrangeScore(song, options, normalized) {
   if(options.instrumentId==='trumpet')normalized.playbackMode='sustain';
   const instrument = getInstrument(options.instrumentId);
   if(normalized.arrangementMode==='reference' && instrument.id!=='windsong-lyre') throw new Error('脚本执行器复刻目前仅支持风物之诗琴。');
@@ -140,13 +139,30 @@ export function prepareMappedSong(song, options = {}) {
     mapped.stats.arrangementOmitted=adapted.arrangement.omittedNotes;
   }
   const harmonized = addHarmony(mapped.notes, instrument, normalized.harmonyMode);
+  return {
+    instrument,
+    arrangement: adapted.arrangement,
+    options: normalized,
+    notes: harmonized.notes,
+    stats: {
+      ...mapped.stats,
+      artifactsRemoved,
+      harmonyNotes: harmonized.added,
+      source: sourceNotes.length,
+      tracks: selectedTracks?.length ?? song.tracks.length,
+    },
+  };
+}
+
+function sliceScore(score, durationMs, requestedOffset, speed) {
   const startOffsetMs = Math.min(
-    song.durationMs,
-    Math.max(0, normalized.startOffsetMs),
+    durationMs,
+    Math.max(0, requestedOffset),
   );
+  const referenceBase = score.arrangement?.baseMode === 'reference';
   const playbackNotes = [];
 
-  for (const note of harmonized.notes) {
+  for (const note of score.notes) {
     const noteEndMs = note.startMs + note.durationMs;
     if (noteEndMs <= startOffsetMs && !(referenceBase && note.startMs===startOffsetMs)) continue;
     if (note.startMs < startOffsetMs) {
@@ -164,22 +180,38 @@ export function prepareMappedSong(song, options = {}) {
   }
 
   return {
-    instrument,
-    arrangement: adapted.arrangement,
-    options: { ...normalized, startOffsetMs },
-    notes: playbackNotes,
-    stats: {
-      ...mapped.stats,
-      artifactsRemoved,
-      harmonyNotes: harmonized.added,
-      source: sourceNotes.length,
-      tracks: selectedTracks?.length ?? song.tracks.length,
-    },
-    segment: {
-      startOffsetMs,
-      playable: playbackNotes.length,
-      skipped: harmonized.notes.length - playbackNotes.length,
-    },
+    instrument:score.instrument, arrangement:score.arrangement, stats:score.stats,
+    options:{...score.options,speed,startOffsetMs}, notes:playbackNotes,
+    segment:{startOffsetMs,playable:playbackNotes.length,skipped:score.notes.length-playbackNotes.length}
   };
 }
 
+export function prepareMappedSong(song, options = {}) {
+  const normalized=normalizeOptions(options);
+  return sliceScore(arrangeScore(song,options,normalized),song.durationMs,normalized.startOffsetMs,normalized.speed);
+}
+
+// Keep only the current song and its two most recent arrangements (focus + full).
+export class SongPreparationCache {
+  #song;
+  #scores=new Map();
+
+  prepare(song, options, {cachedOnly=false}={}) {
+    if(this.#song!==song) {
+      this.#scores.clear();
+      this.#song=song;
+    }
+    const normalized=normalizeOptions(options);
+    const {speed,startOffsetMs,...arrangementOptions}=normalized;
+    const key=JSON.stringify([options.instrumentId,arrangementOptions]);
+    let score=this.#scores.get(key);
+    if(!score) {
+      if(cachedOnly)return null;
+      score=arrangeScore(song,options,normalized);
+      if(this.#scores.size>=2)this.#scores.delete(this.#scores.keys().next().value);
+    }
+    this.#scores.delete(key);
+    this.#scores.set(key,score);
+    return sliceScore(score,song.durationMs,startOffsetMs,speed);
+  }
+}

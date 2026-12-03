@@ -14,10 +14,11 @@ export function repeatedVoiceHints(groups) {
   // Mixed single-note/chord phrases expose an upper voice more reliably than
   // pure octave doubling. Repeated upper contours are evidence, not a forced
   // transcription; retain the original single-note variants at each occurrence.
+  const kinds=Array.from({length:Math.max(0,groups.length-size+1)},(_,i)=>kind(i));
   for(let a=0;a+size<=groups.length;a++) {
-    if(!kind(a))continue;
+    if(!kinds[a])continue;
     for(let b=a+size;b+size<=groups.length;b++) {
-      if(!kind(b))continue;
+      if(!kinds[b])continue;
       let matches=0, rhythm=true;
       for(let k=0;k<size;k++) {
         if(Math.abs((groups[a+k][0].startMs-groups[a][0].startMs)-(groups[b+k][0].startMs-groups[b][0].startMs))>12){rhythm=false;break;}
@@ -28,7 +29,7 @@ export function repeatedVoiceHints(groups) {
         if(top[a+k]%12!==top[b+k]%12)continue;
         for(const [i,peer] of [[a+k,b+k],[b+k,a+k]]) {
           const hint=hints.get(i)??{midi:top[i],peers:new Set(),absolute:false};
-          if(kind(a)==='absolute'&&kind(b)==='absolute')hint.absolute=true;
+          if(kinds[a]==='absolute'&&kinds[b]==='absolute')hint.absolute=true;
           hint.peers.add(groups[peer][0].startMs);hints.set(i,hint);
         }
       }
@@ -108,6 +109,17 @@ export function placeMelody(notes,instrument,shift) {
   return {notes:notes.map(n=>({...n,originalMidi:n.midi,midi:n.midi+shift+octaveShift})),octaveShift};
 }
 
+function betterPlacement(candidate,current) {
+  if(!Number.isFinite(candidate.cost))return false;
+  if(!Number.isFinite(current.cost))return true;
+  if(candidate.repairs!==current.repairs)return candidate.repairs<current.repairs;
+  if(candidate.splitRepeats!==current.splitRepeats)return candidate.splitRepeats<current.splitRepeats;
+  if(candidate.reversals!==current.reversals)return candidate.reversals<current.reversals;
+  if(candidate.collapsed!==current.collapsed)return candidate.collapsed<current.collapsed;
+  if(candidate.movedAnchors!==current.movedAnchors)return candidate.movedAnchors<current.movedAnchors;
+  return candidate.cost<current.cost;
+}
+
 export function placeMelodyPhrases(notes,instrument,shift,{overflow='reject'}={}) {
   // Candidate boundaries come from source rests or large source leaps, never
   // from a note crossing the instrument ceiling or a fixed time window.
@@ -151,37 +163,58 @@ export function placeMelodyPhrases(notes,instrument,shift,{overflow='reject'}={}
       candidates=[0];
     }
     if(!candidates.length)throw Error(`连续乐句 ${phrase[0].startMs}ms 无法整体放入音域；禁止逐音折返。`);
-    if(candidates.includes(0)&&phrase.some(n=>n.registerAnchor))candidates=[0];
+    const anchored=candidates.includes(0) && phrase.some(n=>n.registerAnchor);
+    if(anchored && overflow!=='compress')candidates=[0];
     const previous=layers.at(-1);
     layers.push(candidates.map(o=>{
-      let best={octave:o,cost:Math.abs(o)/12,parent:-1};
+      // Preserve octave leaps first. In the two-octave horn range, protect repeated
+      // pitches and the direction of phrase joins before choosing the register.
+      const movedAnchor=Number(anchored && o!==0);
+      let best={octave:o,cost:Math.abs(o)/12,repairs:0,splitRepeats:0,reversals:0,collapsed:0,movedAnchors:movedAnchor,parent:-1};
       if(previous) {
         best.cost=Infinity;
+        best.repairs=Infinity;
         previous.forEach((p,index)=>{
           const a=phrases[layers.length-1].at(-1),b=phrase[0];
           const jump=b.midi+o-a.midi-p.octave;
           const intentionalOctave=a.sourceSingle&&b.sourceSingle&&Math.abs(b.midi-a.midi)===12
             && b.startMs-a.startMs-a.durationMs<120;
-          if(intentionalOctave && o!==p.octave)return;
+          const repaired=intentionalOctave && o!==p.octave;
+          if(repaired && overflow!=='compress')return;
+          const repairs=p.repairs+Number(repaired);
           const brokenContour=b.repeatedContour&&o!==p.octave?120:0;
           const reversed=!phrase.compression&&!phrases[layers.length-1].compression&&(b.midi-a.midi)*jump<0?200:0;
           const cost=p.cost+Math.abs(o)/12+(p.octave===o?0:24)+Math.abs(jump)*.4+brokenContour+reversed;
-          if(cost<best.cost)best={octave:o,cost,parent:index};
+          const sourceInterval=(b.sourceMidi??b.midi)-(a.sourceMidi??a.midi);
+          const horn=instrument.id==='trumpet';
+          const splitRepeats=p.splitRepeats+Number(horn && sourceInterval===0 && jump!==0);
+          const reversals=p.reversals+Number(horn && sourceInterval*jump<0);
+          const collapsed=p.collapsed+Number(horn && sourceInterval!==0 && jump===0);
+          const candidate={octave:o,cost,parent:index,repairs,repaired,splitRepeats,reversals,collapsed,movedAnchors:p.movedAnchors+movedAnchor};
+          if(betterPlacement(candidate,best))best=candidate;
         });
       }
       return best;
     }));
   }
-  if(!layers.length)return {notes:[],phrases:[]};
+  if(!layers.length)return {notes:[],phrases:[],transitionRepairs:[]};
   if(!layers.at(-1).some(s=>Number.isFinite(s.cost)))throw Error('无法在音域内保留明确的八度跳进；需要乐句级改编。');
-  let index=layers.at(-1).reduce((best,p,i)=>p.cost<layers.at(-1)[best].cost?i:best,0);
+  const last=layers.at(-1);
+  let index=last.reduce((best,p,i)=>betterPlacement(p,last[best])?i:best,0);
+  const transitionRepairs=[];
   const placed=[];
   for(let i=layers.length-1;i>=0;i--) {
     const state=layers[i][index],phrase=phrases[i];
+    if(state.repaired) {
+      const from=phrases[i-1].at(-1),to=phrase[0];
+      const sourceInterval=to.midi-from.midi;
+      transitionRepairs.push({startMs:to.startMs,sourceInterval,
+        placedInterval:sourceInterval+state.octave-layers[i-1][state.parent].octave});
+    }
     placed.push({startMs:phrase[0].startMs,endMs:phrase.at(-1).startMs+phrase.at(-1).durationMs,octaveShift:state.octave,compression:phrase.compression??null,
       notes:phrase.map(n=>({...n,originalMidi:n.sourceMidi??n.midi,midi:n.midi+shift+state.octave}))});
     index=state.parent;
   }
   placed.reverse();
-  return {notes:placed.flatMap(p=>p.notes),phrases:placed.map(({notes,...p})=>p)};
+  return {transitionRepairs:transitionRepairs.reverse(),notes:placed.flatMap(p=>p.notes),phrases:placed.map(({notes,...p})=>p)};
 }

@@ -25,7 +25,7 @@ A native Windows MIDI auto-player for Genshin Impact instruments, built with WPF
 
 前往 [Releases](https://github.com/luqing233/genshin-midi-player/releases) 下载最新版本。
 
-- **推荐：`GenshinMidiPlayer-<版本>-win-x64-Setup.exe`**。只需下载这一个文件，运行安装向导即可；内含 .NET、Node.js 和音色资源，不会联网下载运行依赖。
+- **推荐：`GenshinMidiPlayer-<版本>-win-x64-Setup.exe`**。只需下载这一个文件，运行安装向导，在“附加任务”页可勾选创建桌面快捷方式；内含 .NET、Node.js 和音色资源，不会联网下载运行依赖。
 - **便携版：`GenshinMidiPlayer-<版本>-win-x64-Portable.zip`**。完整解压后运行 `GenshinMidiPlayer.exe`；不能只复制其中的 EXE，必须保留相邻资源与 `runtime` 目录。
 - `SHA256SUMS.txt` 提供两个下载文件的 SHA-256 校验值。
 
@@ -61,30 +61,38 @@ A native Windows MIDI auto-player for Genshin Impact instruments, built with WPF
 npm --prefix engine test
 ```
 
-共 123 项引擎回归测试。其中 17 项会与特定歌曲逐音对照，仓库不附带这些曲谱；将环境变量 `MIDI_LIBRARY` 指向存放 MIDI 的文件夹即可启用，未设置时自动跳过，不会失败：
+部分引擎回归测试会与本地曲库中的特定歌曲逐音对照，仓库不附带这些曲谱；将环境变量 `MIDI_LIBRARY` 指向存放 MIDI 的文件夹即可启用，未设置时自动跳过，不会失败：
 
 ```powershell
 $env:MIDI_LIBRARY = 'D:\Music\MIDI'
 npm --prefix engine test
 ```
 
-原生界面与音频冒烟检查（离线运行，绝不会发送游戏按键）：
+原生界面与音频冒烟检查默认使用仓库里的测试夹具。检查使用独立试听缓存，并保留现有曲库设置。
 
 ```powershell
-./scripts/smoke.ps1 -Midi 'D:\Music\example.mid'
+./scripts/smoke.ps1
 node scripts/check-rpc.mjs 'D:\Music\example.mid'
 ```
 
-## 打包
+## 编译与发布
+
+在 Windows x64 上使用 .NET 10 SDK、x64 Node.js 20+ 和 Inno Setup 6.7 或更高版本。先将桌面项目与 `engine/package.json` 的版本号更新为相同的 `X.Y.Z`。
 
 ```powershell
-# 生成包含运行时和资源的完整便携目录
-./scripts/build.ps1
-# 使用 NSIS 3 生成安装 EXE、便携 ZIP 与校验文件
-./scripts/package.ps1 -MakeNsis 'D:\Tools\nsis\makensis.exe'
+./scripts/build.ps1 -DebugOnly
+./scripts/package.ps1
 ```
 
-两条命令均可传入 `-Dotnet`，并兼容 Windows PowerShell 5.1 与 PowerShell 7。输出位于 `dist`，版本号读取自 C# 项目；打包不会包含个人曲谱、缓存或调试产物。
+打包脚本会先运行引擎回归和原生窗口离线测试，再生成自包含的正式应用、安装包、便携 ZIP 和 SHA-256 校验文件。三个发行文件位于 `dist/releases/<版本>`。脚本从 PATH 或 Inno Setup 的默认安装目录查找编译器，也可以传入 `-Iscc` 和 `-Dotnet` 指定路径。单独运行 `./scripts/build.ps1` 可以生成便携应用目录。
+
+在 **64 位管理员 PowerShell** 中运行下面的命令，可在干净机器上验证正式安装包。验证会核对两个下载文件的校验值，通过便携版和安装版各渲染一次试听，逐文件对比安装内容，并检查开始菜单、系统卸载登记和用户文件保留情况。
+
+```powershell
+./scripts/verify-install.ps1 -ReleaseDirectory '.\dist\releases\0.3.2' -InstallDirectory 'C:\Test Apps\GenshinMidiPlayer'
+```
+
+已有安装时，显式传入已登记的路径和 `-UpgradeInstalled`。该模式依次执行原地升级、覆盖安装、卸载、重新安装，最后保留新版。日志和截图在 `artifacts/install-verification`。GitHub Actions 的 **Release check** 工作流也可以手动运行，在干净的 Windows 环境生成并验证发行文件，供下载。
 
 ## 目录
 

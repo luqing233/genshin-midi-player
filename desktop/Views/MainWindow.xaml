@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:GenshinMidiPlayer.Controls" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GenshinMidiPlayer.Views.MainWindow" Title="风物琴师 · Genshin MIDI Player" Width="1320" Height="900" MinWidth="950" MinHeight="700" WindowStyle="None" ResizeMode="CanResize" Background="#111611" Foreground="#E2E7DD" FontFamily="Segoe UI,Microsoft YaHei" FontSize="12">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:controls="clr-namespace:GenshinMidiPlayer.Controls" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GenshinMidiPlayer.Views.MainWindow" Title="风物琴师 · Genshin MIDI Player" Icon="/Assets/WindLyre.ico" Width="1320" Height="900" MinWidth="950" MinHeight="700" WindowStyle="None" ResizeMode="CanResize" Background="{StaticResource Backdrop}" Foreground="{StaticResource Text}" FontFamily="Segoe UI,Microsoft YaHei" FontSize="12">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="12" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
@@ -15,7 +15,10 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="♫  风物琴师" FontSize="14" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Source="{Binding Icon,RelativeSource={RelativeSource AncestorType=Window}}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="风物琴师" Margin="8,0,0,0" FontSize="14" FontWeight="SemiBold" />
+            </StackPanel>
             <TextBlock Grid.Column="1" x:Name="HeaderSong" Text="曲谱 / 未载入" Foreground="{StaticResource Muted}" Margin="60,0,210,0" TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Column="1" x:Name="Connection" Text="原生桌面 · 正在启动" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" Margin="20,0,24,0" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -106,7 +109,7 @@
                                 </Button.Style>
                             </Button>
                         </StackPanel>
-                        <Button x:Name="PlayButton" Content="开始试听" Click="PlayClicked" Background="{StaticResource Accent}" Foreground="#182008" HorizontalAlignment="Right" IsEnabled="False" />
+                        <Button x:Name="PlayButton" Content="开始试听" Click="PlayClicked" Background="{StaticResource Accent}" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Right" IsEnabled="False" />
                     </DockPanel>
                 </Border>
                 <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="12,10" Margin="0,12,0,0">
@@ -135,7 +138,7 @@
                             <RowDefinition Height="28" />
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11"><Run Text="●" Foreground="{StaticResource Accent}" /><Run Text=" 旋律    " /><Run Text="●" Foreground="#F0C66C" /><Run Text=" 低音    " /><Run Text="●" Foreground="#626960" /><Run Text=" 不参与演奏" /></TextBlock>
+                            <TextBlock Foreground="{StaticResource Muted}" FontSize="11"><Run Text="●" Foreground="{StaticResource Melody}" /><Run Text=" 旋律    " /><Run Text="●" Foreground="{StaticResource Bass}" /><Run Text=" 低音    " /><Run Text="●" Foreground="{StaticResource MutedNote}" /><Run Text=" 不参与演奏" /></TextBlock>
                             <TextBlock x:Name="TimeLabel" Text="00:00 / 00:00" HorizontalAlignment="Right" FontSize="11" />
                         </DockPanel>
                         <controls:PianoRoll x:Name="Roll" Grid.Row="1" />

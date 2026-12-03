@@ -12,6 +12,33 @@ export function mapFocusedPitch(midi,shift,keyCount) {
   return {midi:pitch,referenceSnapped:snapped,referenceFolded:pitch!==before};
 }
 
+// Integrate shared physical-key time, counting a chord with duplicate voices once per key.
+function windOverlapScorer(selection, indices) {
+  const melody=new Set(selection.melody??selection.primary);
+  const events=[];
+  for(const note of selection.notes) {
+    if(!(note.durationMs>0))continue;
+    const role=melody.has(note)?'lead':'backing';
+    const id=indices.get(note);
+    events.push({id,role,time:note.startMs,delta:1},
+      {id,role,time:note.startMs+note.durationMs,delta:-1});
+  }
+  events.sort((a,b)=>a.time-b.time);
+  return pitchAt=>{
+    const keys=new Map();
+    let overlap=0;
+    for(const {id,role,time,delta} of events) {
+      const pitch=pitchAt(id);
+      let key=keys.get(pitch);
+      if(!key){key={lead:0,backing:0,time};keys.set(pitch,key);}
+      if(key.lead>0 && key.backing>0)overlap+=time-key.time;
+      key[role]+=delta;
+      key.time=time;
+    }
+    return overlap;
+  };
+}
+
 export function chooseMelodyTranspose(base,source,selection,{keyCount=21,sustain=false,acceptMapping=()=>true}={}) {
   const votes=new Map();
   for(const w of selection.arrangement.windows)votes.set(w.leadTrack,(votes.get(w.leadTrack)??0)+1);
@@ -52,6 +79,8 @@ export function chooseMelodyTranspose(base,source,selection,{keyCount=21,sustain
     return {loss:loss/weight+contour*(sustain?16:12),contour,snapped,folded,changedIntervals,edgeErrors,exact:snapped===0&&folded===0};
   }
   const baseline=evaluate(i=>baseById.get(i),base.arrangement.totalShiftSemitones);
+  const sharedKeyTime=sustain?windOverlapScorer(selection,indices):null;
+  if(sharedKeyTime)baseline.sharedKeyMs=sharedKeyTime(i=>baseById.get(i).midi);
   const protectedTracks=new Map();
   for(const n of selection.melody??primary) {
     const ns=protectedTracks.get(n.track)??[];ns.push(n);protectedTracks.set(n.track,ns);
@@ -78,6 +107,7 @@ export function chooseMelodyTranspose(base,source,selection,{keyCount=21,sustain
       const error=Math.abs(mapping[e.bi].midi-mapping[e.ai].midi-e.interval);
       return error>=7&&error>e.error;
     }))continue;
+    if(sharedKeyTime)metrics.sharedKeyMs=sharedKeyTime(i=>mapping[i].midi);
     candidates.push({shift,mapping,...metrics});
   }
   // Backing is only a tie-breaker, normalized per track so repeating dense
@@ -116,9 +146,11 @@ export function chooseMelodyTranspose(base,source,selection,{keyCount=21,sustain
     }
     c.backingCost+=harmonicCost/Math.max(1,interactions.length);
   }
-  candidates.sort((a,b)=>Number(b.exact)-Number(a.exact)||a.loss-b.loss||a.backingCost-b.backingCost
+  candidates.sort((a,b)=>Number(b.exact)-Number(a.exact)||a.loss-b.loss
+    ||(sustain?a.sharedKeyMs-b.sharedKeyMs:0)||a.backingCost-b.backingCost
     ||Math.abs(a.shift-base.arrangement.totalShiftSemitones)-Math.abs(b.shift-base.arrangement.totalShiftSemitones)||a.shift-b.shift);
-  const best=candidates.find(c=>(c.exact&&!baseline.exact||c.loss<baseline.loss-1e-6)&&acceptMapping(c));
+  const best=candidates.find(c=>(c.exact&&!baseline.exact||c.loss<baseline.loss-1e-6
+    ||(sustain && c.exact===baseline.exact && Math.abs(c.loss-baseline.loss)<1e-6 && c.sharedKeyMs<baseline.sharedKeyMs))&&acceptMapping(c));
   const apply=Boolean(best);
   const chosen=apply?best:{shift:base.arrangement.totalShiftSemitones,...baseline};
   const decision={strategy:'melody-first',applied:Boolean(apply),leadNotes:lead.length,leadTracks:[...tracks.keys()],
@@ -126,6 +158,7 @@ export function chooseMelodyTranspose(base,source,selection,{keyCount=21,sustain
     changedIntervals:chosen.changedIntervals,loss:chosen.loss,contour:chosen.contour,
     before:Object.fromEntries(Object.entries(baseline).filter(([key])=>key!=='edgeErrors')),
     alternatives:candidates.slice(0,3).map(({shift,exact,snapped,folded,changedIntervals})=>({shift,exact,snapped,folded,changedIntervals}))};
+  if(sustain)decision.sharedKeyMs=chosen.sharedKeyMs;
   if(!apply)return {...base,decision};
   const notes=base.notes.map(n=>({...n,...best.mapping[n.sourceNoteIndex]}));
   return {notes,decision,arrangement:{...base.arrangement,totalShiftSemitones:best.shift,keyShift:pc(best.shift),

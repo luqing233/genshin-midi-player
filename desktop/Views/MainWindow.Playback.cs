@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace GenshinMidiPlayer.Views;
 
@@ -16,6 +18,7 @@ public partial class MainWindow
     {
         if (!ready)
             return;
+        timer.IsEnabled = IsGame;
         await Stop();
         PlayButton.Content = IsGame ? "开始演奏" : "开始试听";
     }
@@ -59,6 +62,10 @@ public partial class MainWindow
             if (playing)
             {
                 audio.Pause();
+                if (frameRendering)
+                    position = audio.Position.TotalMilliseconds;
+                SetFrameRendering(false);
+                UpdateFrame();
                 playing = false;
                 PlayButton.Content = "继续试听";
                 return;
@@ -86,6 +93,7 @@ public partial class MainWindow
                 audio.Position = TimeSpan.FromMilliseconds(position);
                 audio.SpeedRatio = Speed.Value;
                 audio.Play();
+                SetFrameRendering(true);
                 playing = true;
             }
             PlayButton.Content = "暂停试听";
@@ -98,6 +106,8 @@ public partial class MainWindow
     private async Task Stop()
     {
         revision++;
+        gameClockVersion++;
+        SetFrameRendering(false);
         audio.Pause();
         playing = false;
         position = 0;
@@ -119,6 +129,9 @@ public partial class MainWindow
         {
             try
             {
+                gameClockVersion++;
+                gameAnchorPosition = value;
+                gameAnchorTime = Stopwatch.GetTimestamp();
                 await engine!.Call("seek", new
                 {
                     sourceTimeMs = value
@@ -145,34 +158,62 @@ public partial class MainWindow
                 await Seek(e.NewValue);
         }
     }
+    private void SetFrameRendering(bool enabled)
+    {
+        if (enabled == frameRendering)
+            return;
+        frameRendering = enabled;
+        if (enabled)
+            CompositionTarget.Rendering += RenderPlayback;
+        else
+            CompositionTarget.Rendering -= RenderPlayback;
+    }
+
+    private void RenderPlayback(object? sender, EventArgs e)
+    {
+        if (Roll.IsDragging || progressDragging)
+            return;
+        double next = IsGame
+            ? gameAnchorPosition + Stopwatch.GetElapsedTime(gameAnchorTime).TotalMilliseconds * gameSpeed
+            : audio.Position.TotalMilliseconds;
+        MovePlaybackPosition(next);
+    }
+
+    private void MovePlaybackPosition(double next)
+    {
+        next = Math.Clamp(next, 0, duration);
+        if (next == position)
+            return;
+        position = next;
+        UpdateFrame();
+    }
+
     private async Task Tick()
     {
-        if (closed || Roll.IsDragging || progressDragging)
-            return;
-        if (!IsGame)
-        {
-            if (playing)
-                position = audio.Position.TotalMilliseconds;
-            UpdateFrame();
-            return;
-        }
-        if (polling || (DateTime.UtcNow - lastPoll).TotalMilliseconds < 100)
+        if (closed || !IsGame || polling || Roll.IsDragging || progressDragging)
             return;
         polling = true;
-        lastPoll = DateTime.UtcNow;
+        int version = gameClockVersion;
         try
         {
             var s = await engine!.Call("status");
-            if (Roll.IsDragging || progressDragging)
+            if (closed || !IsGame || version != gameClockVersion || Roll.IsDragging || progressDragging)
                 return;
             gameState = s["state"]!.ToString();
+            bool advancing = gameState == "playing";
+            SetFrameRendering(advancing);
             if (gameState != "idle")
-                position = s["sourceTimeMs"]!.GetValue<double>();
+            {
+                gameAnchorPosition = s["sourceTimeMs"]!.GetValue<double>();
+                gameAnchorTime = Stopwatch.GetTimestamp();
+                gameSpeed = s["speed"]!.GetValue<double>();
+                if (!advancing)
+                    MovePlaybackPosition(gameAnchorPosition);
+            }
             PlayButton.Content = gameState == "playing" ? "暂停演奏" : gameState == "paused" ? "继续演奏" : "开始演奏";
             Status.Text = gameState == "countdown" ? $"{s["countdownRemainingMs"]} 秒后开始，请切换到原神 · F8 停止" : s["lastError"]?.ToString() ?? $"{gameState} · F8 停止";
-            UpdateFrame();
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (Exception ex) { SetFrameRendering(false); Status.Text = ex.Message; }
         finally { polling = false; }
     }
 }

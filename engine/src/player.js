@@ -12,11 +12,13 @@ const DEFAULT_OPTIONS = normalizeOptions();
 export class Player extends EventEmitter {
   constructor({
     keyboard = new KeyboardBridge(),
+    prepareSong = prepareMappedSong,
     createHotkeyBridge = true,
     now = () => Date.now(),
   } = {}) {
     super();
     this.keyboard = keyboard;
+    this.prepareSong = prepareSong;
     this.now = now;
     this.state = "idle";
     this.title = "";
@@ -72,7 +74,7 @@ export class Player extends EventEmitter {
       instrumentId,
       options: { ...options, startOffsetMs: requestedStartOffset },
     };
-    const prepared = prepareMappedSong(song, { ...options, instrumentId });
+    const prepared = this.prepareSong(song, { ...options, instrumentId });
     if (prepared.notes.length === 0) {
       throw new Error("当前筛选下没有可演奏的音符。");
     }

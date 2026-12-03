@@ -1,0 +1,33 @@
+name: Release check
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and package
+        shell: powershell
+        run: |
+          choco upgrade innosetup --version=6.7.3 --allow-downgrade --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/package.ps1
+      - name: Verify installation lifecycle
+        shell: powershell
+        run: |
+          $release = Get-ChildItem dist/releases -Directory | Select-Object -First 1
+          ./scripts/verify-install.ps1 -ReleaseDirectory $release.FullName -InstallDirectory "$env:RUNNER_TEMP\Genshin MIDI Player"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-release
+          path: dist/releases/

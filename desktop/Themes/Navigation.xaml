@@ -28,11 +28,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="#313B2C" />
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Accent}" />
-                            <Setter Property="Foreground" Value="#172008" />
+                            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -40,7 +40,7 @@
         </Setter>
     </Style>
     <Style x:Key="ModeTabs" TargetType="ListBox">
-        <Setter Property="Background" Value="#171D16" />
+        <Setter Property="Background" Value="{DynamicResource Inset}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="3" />
         <Setter Property="ItemsPanel">
@@ -53,7 +53,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBox">
-                    <Border CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="#30392B" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                    <Border CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ItemsPresenter />
                     </Border>
                 </ControlTemplate>
@@ -72,11 +72,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Tab" Property="Background" Value="#2C3528" />
+                            <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Hover}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Tab" Property="Background" Value="#394233" />
-                            <Setter TargetName="Tab" Property="BorderBrush" Value="#4A5443" />
+                            <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Surface}" />
+                            <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource StrongStroke}" />
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">

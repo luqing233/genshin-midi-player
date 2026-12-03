@@ -7,7 +7,18 @@ namespace GenshinMidiPlayer.Controls;
 
 public sealed class PianoRoll : FrameworkElement
 {
-    public List<RollNote> Notes { get; set; } = [];
+    private RollNoteIndex noteIndex = new([]);
+    public IReadOnlyList<RollNote> Notes
+    {
+        get;
+        set
+        {
+            field = value;
+            noteIndex = new RollNoteIndex(value);
+            InvalidateVisual();
+        }
+    } = [];
+    public bool IsKeyActive(string key, double time) => noteIndex.IsKeyActive(key, time);
     public double Duration { get; set; } = 1;
     public double Position
     {
@@ -16,13 +27,13 @@ public sealed class PianoRoll : FrameworkElement
     public event Action<double>? Seek;
     public event Action<double>? ScrubPreview;
     private bool dragging;
-    private static readonly Brush[] Colors = { Brush("#C3FD43"), Brush("#F0C66C"), Brush("#7DA9C9"), Brush("#D4796D"), Brush("#A99AC9"), Brush("#9FB475") };
-    private static Brush Brush(string color)
-    {
-        var b = (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
-        b.Freeze();
-        return b;
-    }
+    private static Brush ThemeBrush(string key) => (Brush)Application.Current.FindResource(key);
+    private readonly Brush[] trackBrushes = { ThemeBrush("Melody"), ThemeBrush("Bass"), ThemeBrush("TrackThree"), ThemeBrush("TrackFour"), ThemeBrush("TrackFive"), ThemeBrush("TrackSix") };
+    private readonly Brush mutedNote = ThemeBrush("MutedNote");
+    private readonly Brush surface = ThemeBrush("RollSurface");
+    private readonly Brush label = ThemeBrush("Muted");
+    private readonly Pen grid = new(ThemeBrush("RollGrid"), .5);
+    private readonly Pen playhead = new(ThemeBrush("Accent"), 1);
     public PianoRoll()
     {
         ClipToBounds = true;
@@ -31,18 +42,17 @@ public sealed class PianoRoll : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double width = Math.Max(1, ActualWidth - 40), height = Math.Max(1, ActualHeight - 20);
-        dc.DrawRoundedRectangle(Brush("#171D16"), null, new Rect(0, 0, ActualWidth, ActualHeight), 10, 10);
+        dc.DrawRoundedRectangle(surface, null, new Rect(0, 0, ActualWidth, ActualHeight), 10, 10);
         double duration = Math.Max(1, Duration), progress = Math.Clamp(Position / duration, 0, 1);
         double span = Math.Min(duration, Math.Clamp(width / 70 * 1000, 6000, 20000)), start = (duration - span) * progress;
-        int low = Notes.Count > 0 ? Notes.Min(n => n.Pitch) - 2 : 45, high = Notes.Count > 0 ? Notes.Max(n => n.Pitch) + 2 : 86;
+        int low = noteIndex.Low, high = noteIndex.High;
         double Y(int pitch) => 10 + (high - pitch) * height / Math.Max(1, high - low);
-        var grid = new Pen(Brush("#2F392B"), .5);
         for (int pitch = low; pitch <= high; pitch++)
             if (pitch % 12 == 0)
             {
                 double y = Y(pitch);
                 dc.DrawLine(grid, new Point(32, y), new Point(ActualWidth, y));
-                dc.DrawText(new FormattedText($"C{pitch / 12 - 1}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, Brush("#929C8C"), VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(3, y - 6));
+                dc.DrawText(new FormattedText($"C{pitch / 12 - 1}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, label, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(3, y - 6));
             }
         for (double t = Math.Floor(start / 1000) * 1000; t < start + span; t += 1000)
         {
@@ -51,17 +61,16 @@ public sealed class PianoRoll : FrameworkElement
                 dc.DrawLine(grid, new Point(x, 10), new Point(x, height));
         }
         dc.PushClip(new RectangleGeometry(new Rect(32, 0, width, ActualHeight)));
-        foreach (var n in Notes)
+        foreach (int index in noteIndex.Visible(start, start + span))
         {
-            if (n.Start + n.Duration < start || n.Start > start + span)
-                continue;
+            var n = Notes[index];
             bool active = n.Start <= Position && n.Start + n.Duration > Position;
-            var color = n.Muted ? Brush("#555B54") : active ? Colors[0] : Colors[Math.Abs(n.Track) % Colors.Length];
+            var color = n.Muted ? mutedNote : active ? trackBrushes[0] : trackBrushes[Math.Abs(n.Track) % trackBrushes.Length];
             dc.DrawRoundedRectangle(color, null, new Rect(32 + (n.Start - start) / span * width, Y(n.Pitch) - 3, Math.Max(2, n.Duration / span * width), 5), 1, 1);
         }
         dc.Pop();
         double cursor = 32 + progress * width;
-        dc.DrawLine(new Pen(Brush("#F0C66C"), 1), new Point(cursor, 0), new Point(cursor, ActualHeight));
+        dc.DrawLine(playhead, new Point(cursor, 0), new Point(cursor, ActualHeight));
     }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {

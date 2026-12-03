@@ -35,8 +35,8 @@ export function loadWindBank() {
   return {manifest,bank};
 }
 
-export function renderWindSimulation(song,options,outputPath) {
-  const prepared=prepareMappedSong(song,{...options,playbackMode:'sustain'});
+export function renderWindSimulation(song,options,outputPath,prepared=null) {
+  prepared??=prepareMappedSong(song,{...options,playbackMode:'sustain'});
   const voices=windEvents(prepared);
   if(!voices.length)throw Error('当前音轨没有可试听的小号音符。');
   const end=Math.max(...voices.map(v=>v.timeMs+v.durationMs));

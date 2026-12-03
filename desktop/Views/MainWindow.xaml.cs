@@ -13,7 +13,7 @@ public partial class MainWindow : Window
 {
     private EngineClient? engine;
     private readonly MediaPlayer audio = new();
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly List<SongFile> files = [];
     private readonly Dictionary<string, Border> keyCaps = [];
     private readonly HashSet<int> selectedTracks = [];
@@ -22,7 +22,10 @@ public partial class MainWindow : Window
     private string? audioFile;
     private double position, duration;
     private int revision, transpose;
-    private DateTime lastPoll;
+    private double gameAnchorPosition, gameSpeed;
+    private long gameAnchorTime;
+    private int gameClockVersion;
+    private bool frameRendering;
     private string gameState = "idle";
     private readonly bool smoke = Environment.GetCommandLineArgs().Contains("--smoke-test");
     private bool IsGame => Mode.SelectedIndex == 1;
@@ -32,15 +35,24 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => ApplyWindowCorners();
         StateChanged += (_, _) => UpdateWindowCaption();
         Loaded += async (_, _) => await Initialize();
-        Closed += (_, _) => { closed = true; timer.Stop(); audio.Close(); engine?.Dispose(); };
+        Closed += (_, _) => { closed = true; SetFrameRendering(false); timer.Stop(); audio.Close(); engine?.Dispose(); };
         timer.Tick += async (_, _) => await Tick();
         Roll.ScrubPreview += PreviewSeek;
         Progress.AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent, new System.Windows.Controls.Primitives.DragStartedEventHandler((_, _) => progressDragging = true));
         Progress.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent, new System.Windows.Controls.Primitives.DragCompletedEventHandler(async (_, _) => { progressDragging = false; await Seek(Progress.Value); }));
         Roll.Seek += async value => await Seek(value);
-        audio.MediaOpened += (_, _) => { audio.Position = TimeSpan.FromMilliseconds(position); audio.SpeedRatio = Speed.Value; if (playing) audio.Play(); };
-        audio.MediaEnded += (_, _) => { playing = false; position = duration; PlayButton.Content = "重新试听"; UpdateFrame(); };
-        audio.MediaFailed += (_, e) => { playing = false; Status.Text = $"试听失败：{e.ErrorException.Message}"; PlayButton.Content = "开始试听"; };
+        audio.MediaOpened += (_, _) =>
+        {
+            audio.Position = TimeSpan.FromMilliseconds(position);
+            audio.SpeedRatio = Speed.Value;
+            if (playing)
+            {
+                audio.Play();
+                SetFrameRendering(true);
+            }
+        };
+        audio.MediaEnded += (_, _) => { playing = false; SetFrameRendering(false); position = duration; PlayButton.Content = "重新试听"; UpdateFrame(); };
+        audio.MediaFailed += (_, e) => { playing = false; SetFrameRendering(false); Status.Text = $"试听失败：{e.ErrorException.Message}"; PlayButton.Content = "开始试听"; };
     }
     private async Task Initialize()
     {
@@ -52,10 +64,9 @@ public partial class MainWindow : Window
             Instrument.SelectedIndex = 0;
             ready = true;
             BuildKeys();
-            timer.Start();
             Connection.Text = smoke ? "原生桌面 · 离线验证" : "原生桌面 · 本地引擎";
             Status.Text = "就绪 · F8 停止游戏演奏";
-            string? folder = LibrarySettings.ReadFolder();
+            string? folder = smoke ? null : LibrarySettings.ReadFolder();
             if (folder != null && Directory.Exists(folder))
                 LoadFolder(folder);
             if (smoke)

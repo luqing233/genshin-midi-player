@@ -6,14 +6,15 @@ import {Worker} from 'node:worker_threads';
 import {defaultCacheDir, sweepCache} from './audition-cache.js';
 import {parseMidi} from './midi.js';
 import {INSTRUMENTS,publicInstrument} from './instruments.js';
-import {prepareMappedSong} from './prepare-song.js';
+import {SongPreparationCache} from './prepare-song.js';
 import {inspectionNotes} from './preview-notes.js';
 import {Player} from './player.js';
 import {suggestTranspose} from './score-transpose.js';
 
 // No HTTP server: only the owning desktop process can send commands.
 console.log = console.error;
-const player = new Player({createHotkeyBridge:process.env.NO_INPUT !== '1'});
+const scores = new SongPreparationCache();
+const player = new Player({prepareSong:(song,options)=>scores.prepare(song,options),createHotkeyBridge:process.env.NO_INPUT !== '1'});
 const songs = new Map();
 const workers = new Set();
 const cache = defaultCacheDir();
@@ -35,16 +36,19 @@ async function dispatch(method,p) {
       return {...song,suggestedTranspose:suggestTranspose(song.notes.filter(n=>n.channel!==9))};
     }
     case 'preview': {
-      const song=songFor(p),prepared=prepareMappedSong(song,options);
+      const song=songFor(p),prepared=scores.prepare(song,options);
       const notes=prepared.notes.map(n=>({...n,midi:n.outputMidi,startMs:n.startMs+prepared.segment.startOffsetMs}));
-      const displayNotes=p.arrangementMode==='focus' ? inspectionNotes(prepareMappedSong(song,{...options,arrangementMode:'full',startOffsetMs:0}).notes,prepared.notes) : notes;
+      const displayNotes=p.arrangementMode==='focus' ? inspectionNotes(scores.prepare(song,{...options,arrangementMode:'full',startOffsetMs:0}).notes,prepared.notes) : notes;
       return {notes,displayNotes,stats:prepared.stats,arrangement:prepared.arrangement,durationMs:song.durationMs};
     }
     case 'simulate': {
       if(workers.size)throw Error('正在生成试听，请稍候。');
       const output=path.join(cache,`${crypto.randomUUID()}.wav`);
+      const song=songFor(p);
+      const renderOptions={...options,speed:1,startOffsetMs:0};
+      const prepared=scores.prepare(song,renderOptions,{cachedOnly:true});
       const result=await new Promise((resolve,reject)=>{
-        const worker=new Worker(new URL('./simulation-worker.js',import.meta.url),{workerData:{song:songFor(p),options:{...options,speed:1,startOffsetMs:0},output}});
+        const worker=new Worker(new URL('./simulation-worker.js',import.meta.url),{workerData:{song:prepared?null:song,prepared,options:renderOptions,output}});
         workers.add(worker);
         const timer=setTimeout(()=>{worker.terminate();reject(Error('试听生成超时。'));},120000);
         const clean=()=>{clearTimeout(timer);workers.delete(worker);};

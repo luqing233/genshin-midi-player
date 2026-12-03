@@ -15,6 +15,7 @@ public partial class MainWindow
         audio.Close();
         audioFile = null;
         playing = false;
+        SetFrameRendering(false);
         PlayButton.Content = IsGame ? "开始演奏" : "开始试听";
         try
         {

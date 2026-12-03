@@ -31,6 +31,9 @@ public sealed class EngineClient : IDisposable
         start.ArgumentList.Add(Path.Combine(root, "engine", "src", "desktop-rpc.js"));
         if (offline)
             start.Environment["NO_INPUT"] = "1";
+        if (offline && Environment.GetCommandLineArgs().Contains("--smoke-test") &&
+            Environment.GetEnvironmentVariable("GENSHIN_MIDI_SMOKE_DIR") is { } smokeDir)
+            start.Environment["LOCALAPPDATA"] = smokeDir;
         process = Process.Start(start) ?? throw new Exception("音乐引擎启动失败。");
         _ = Task.Run(async () => { while (await process.StandardError.ReadLineAsync() is { } line) Debug.WriteLine(line); });
         _ = Task.Run(async () =>

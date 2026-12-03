@@ -2,19 +2,44 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using GenshinMidiPlayer.Services;
+using GenshinMidiPlayer.Models;
 
 namespace GenshinMidiPlayer.Views;
 
 public partial class MainWindow
 {
+    internal static string SmokeDirectory => Environment.GetEnvironmentVariable("GENSHIN_MIDI_SMOKE_DIR")
+        ?? Path.Combine(EngineClient.FindRoot(), "artifacts");
+
     private static void WriteSmoke(object data)
     {
-        string path = Path.Combine(EngineClient.FindRoot(), "artifacts", "desktop-smoke.json");
+        string path = Path.Combine(SmokeDirectory, "desktop-smoke.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(data));
     }
+    private static void CheckNoteIndex()
+    {
+        RollNote[] notes = [new(20, 40, 60, "Q", 0, true), new(0, 1000, 64, "W", 1, false),
+            new(50, 10, 64, "W", 1, false), new(60, 0, 67, "E", 1, false)];
+        var index = new RollNoteIndex(notes);
+        foreach (double left in new double[] { 0, 20, 50, 60, 61, 950, 1000, 1010, 60, 10 })
+        {
+            double right = left + 40;
+            var visible = Enumerable.Range(0, notes.Length).Where(i =>
+                notes[i].Start <= right && notes[i].Start + notes[i].Duration >= left);
+            if (!index.Visible(left, right).SequenceEqual(visible))
+                throw new Exception("音轨索引漏绘或改变了音符覆盖顺序。");
+            foreach (string key in new[] { "Q", "W", "E" })
+            {
+                bool active = notes.Any(n => !n.Muted && n.Key == key && n.Start <= left && n.Start + n.Duration > left);
+                if (index.IsKeyActive(key, left) != active)
+                    throw new Exception("重叠音符或跳转后的琴键高亮不正确。");
+            }
+        }
+    }
     private async Task SmokeTest()
     {
+        CheckNoteIndex();
         var args = Environment.GetCommandLineArgs();
         int index = Array.IndexOf(args, "--smoke-test");
         string file = args.Length > index + 1 ? args[index + 1] : throw new Exception("缺少验证 MIDI 路径。");
@@ -93,7 +118,7 @@ public partial class MainWindow
         UpdateLayout();
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(this);
-        string screenshot = Path.Combine(EngineClient.FindRoot(), "artifacts", "desktop.png");
+        string screenshot = Path.Combine(SmokeDirectory, "desktop.png");
         Directory.CreateDirectory(Path.GetDirectoryName(screenshot)!);
         using (var stream = File.Create(screenshot))
         {

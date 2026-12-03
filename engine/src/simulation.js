@@ -48,10 +48,10 @@ export function simulationEvents(prepared) {
   }).filter(e=>e.keys.length);
 }
 
-export function renderSimulation(song, options, outputPath) {
-  if(options.instrumentId==='trumpet')return renderWindSimulation(song,options,outputPath);
+export function renderSimulation(song, options, outputPath, prepared = null) {
+  if(options.instrumentId==='trumpet')return renderWindSimulation(song,options,outputPath,prepared);
   if (options.instrumentId !== 'windsong-lyre') throw new Error('当前实测音色仅支持风物之诗琴和小号。');
-  const prepared = prepareMappedSong(song, options);
+  prepared ??= prepareMappedSong(song, options);
   const expressive=options.simulationMode !== 'raw' && prepared.arrangement?.baseMode !== 'reference';
   // Retained only for reproducible A/B studies; the UI uses expressive mode.
   const legacyShortRelease=options.simulationMode==='legacy-short-release';

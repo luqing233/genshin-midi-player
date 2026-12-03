@@ -1,4 +1,5 @@
 import {trackMelody,placeMelodyPhrases} from './melody-tracking.js';
+import {snapWindMelody} from './wind-melody.js';
 import {mapSongToInstrument} from './instruments.js';
 
 export function arrangeMelody(notes,instrument,options) {
@@ -15,8 +16,10 @@ export function arrangeMelody(notes,instrument,options) {
   const placed=placeMelodyPhrases(melody,instrument,options.transpose,{overflow:'compress'});
   const mapped=mapSongToInstrument(placed.notes,instrument,{...options,transpose:0,rangeMode:'drop'});
   if(mapped.stats.dropped)throw Error('旋律适配出现不可演奏音符，请调整移调或所选音轨。');
-  return {notes:mapped.notes.map(n=>({...n,midi:n.outputMidi})),arrangement:{mode:'melody',selectedMode:'melody',totalShiftSemitones:options.transpose,
+  const playable=instrument.id==='trumpet' && ['nearest','lower'].includes(options.semitoneMode)
+    ? snapWindMelody(mapped.notes,instrument) : mapped.notes;
+  return {notes:playable.map(n=>({...n,midi:n.outputMidi})),arrangement:{mode:'melody',selectedMode:'melody',totalShiftSemitones:options.transpose,
     melodyTrack:ranked[0].track,sourceNotes:notes.length,melodyNotes:melody.length,
-    accompanimentExcluded:notes.length-melody.length,phrases:placed.phrases,transitionRepairs:[],
+    accompanimentExcluded:notes.length-melody.length,phrases:placed.phrases,transitionRepairs:placed.transitionRepairs,
     snapped:mapped.stats.snapped,compressedPhrases:placed.phrases.filter(p=>p.compression).length}};
 }

@@ -16,7 +16,8 @@ public partial class MainWindow
         FolderLabel.Text = $"{files.Count} 首 MIDI · {folder}";
         FolderLabel.ToolTip = folder;
         FilterSongs();
-        LibrarySettings.SaveFolder(folder);
+        if (!smoke)
+            LibrarySettings.SaveFolder(folder);
     }
     private void ChooseFolder(object sender, RoutedEventArgs e)
     {

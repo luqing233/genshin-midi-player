@@ -40,3 +40,15 @@ test('already exact melodies and short uncertain leads keep their existing mappi
     assert.ok(!p.decision?.applied);
   }
 });
+
+test('a tied 14-key lead prefers less physical-key overlap with sustained accompaniment',()=>{
+  const lead=Array.from({length:8},(_,i)=>n(60,i));
+  const backing=[{...n(61,0,1),startMs:125,durationMs:500}];
+  const f=fixture(lead,backing,14);
+  const {notes,decision}=chooseMelodyTranspose(f.base,f.source,f.selection,{keyCount:14,sustain:true});
+  assert.equal(decision.before.sharedKeyMs,350);
+  assert.equal(decision.sharedKeyMs,0);
+  assert.ok(decision.applied && decision.exact);
+  assert.notEqual(notes[0].midi,notes.at(-1).midi);
+  assert.deepEqual(notes.map(x=>[x.startMs,x.durationMs]),f.base.notes.map(x=>[x.startMs,x.durationMs]));
+});
