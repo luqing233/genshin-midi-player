@@ -1,4 +1,4 @@
-param([string]$Dotnet='dotnet',[switch]$Game)
+﻿param([string]$Dotnet='dotnet',[switch]$Game)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if ([IO.Path]::IsPathRooted($Dotnet)) { $env:DOTNET_ROOT=Split-Path $Dotnet -Parent }

@@ -17,6 +17,8 @@ jobs:
           node-version: 20
       - name: Engine tests
         run: npm --prefix engine test
+      - name: Offline engine protocol and sample rendering
+        run: node scripts/check-rpc.mjs
 
   desktop:
     runs-on: windows-latest
