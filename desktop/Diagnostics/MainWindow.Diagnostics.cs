@@ -172,6 +172,8 @@ public partial class MainWindow
         TrackListRow.Height = new GridLength(3, GridUnitType.Star);
         UpdateLayout();
         Mode.SelectedIndex = 1;
+        // Poll explicitly so an in-flight timer tick cannot skip the awaited status refresh.
+        timer.Stop();
         await Stop();
         gameState = "paused";
         var refreshing = RefreshPreview();
@@ -181,9 +183,8 @@ public partial class MainWindow
         if (gameState != "idle")
             throw new Exception("刷新编排后仍保留旧的暂停状态。");
         await Tick();
-        timer.Stop();
         if (!Status.Text.Contains("勿最小化原神") || !Status.Text.Contains("可操作其他软件"))
-            throw new Exception("后台演奏提示未显示。");
+            throw new Exception($"后台演奏提示未显示：{Status.Text}");
         var countdownStatus = System.Text.Json.Nodes.JsonNode.Parse("{\"state\":\"countdown\",\"countdownRemainingMs\":3}")!;
         if (!GameStatusText(countdownStatus).Contains("3 秒后后台演奏"))
             throw new Exception("后台演奏倒计时提示错误。");
