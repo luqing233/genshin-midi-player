@@ -108,7 +108,14 @@ jobs:
             assert.equal(await sha256(path.join(directory, match[2])), match[1]);
           }
           const portable = path.join(directory, `${base}-Portable.zip`);
-          const packaged = JSON.parse(execFileSync('unzip', ['-p', portable, `GenshinMidiPlayer-${version}/engine/package.json`], { encoding: 'utf8' }));
+          const readPackage = [
+            'import sys, zipfile',
+            'with zipfile.ZipFile(sys.argv[1]) as archive:',
+            '    names = [n for n in archive.namelist() if n.replace(chr(92), "/") == sys.argv[2]]',
+            '    assert len(names) == 1, "Missing or ambiguous engine package"',
+            '    sys.stdout.buffer.write(archive.read(names[0]))'
+          ].join('\n');
+          const packaged = JSON.parse(execFileSync('python3', ['-c', readPackage, portable, `GenshinMidiPlayer-${version}/engine/package.json`], { encoding: 'utf8' }));
           assert.equal(packaged.version, version);
           const hashes = new Map();
           for (const name of names) hashes.set(name, await sha256(path.join(directory, name)));
