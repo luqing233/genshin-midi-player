@@ -1,6 +1,9 @@
 const MIN_HOLD_MS = 45;
+// Plucked instruments ignore key hold length in game, so a click only needs
+// enough separation for the game to register key-down and key-up frames.
+export const TAP_HOLD_MS = 60;
 
-export function buildNoteTimeline(notes, speed, minimumHoldMs = MIN_HOLD_MS) {
+export function buildNoteTimeline(notes, speed, minimumHoldMs = MIN_HOLD_MS, maximumHoldMs = Infinity) {
   const eventMap = new Map();
 
   const addEvent = (timeMs, type, key) => {
@@ -16,7 +19,10 @@ export function buildNoteTimeline(notes, speed, minimumHoldMs = MIN_HOLD_MS) {
   for (const note of notes) {
     const startMs = Math.max(0, Math.round(note.startMs / speed));
     const scaledEndMs = Math.round((note.startMs + note.durationMs) / speed);
-    const endMs = Math.max(startMs + minimumHoldMs, scaledEndMs);
+    const endMs = Math.max(
+      startMs + minimumHoldMs,
+      Math.min(scaledEndMs, startMs + maximumHoldMs),
+    );
     addEvent(startMs, "on", note.key);
     addEvent(endMs, "off", note.key);
   }
@@ -63,6 +69,29 @@ export function buildScoreTimeline(notes, speed, groupWindowMs = 10) {
       timeMs: finalGroup.timeMs + Math.max(MIN_HOLD_MS, Math.min(2000, finalGroup.finalHoldMs)),
       keys: [],
       noteCount: 0,
+    });
+  }
+  return timeline;
+}
+
+// Tap playback caps every key hold, but the timeline still spans the whole
+// song: the trailing event keeps progress, pause and seek aligned with the
+// score even though the last key is released right after its onset.
+export function buildTapTimeline(notes, speed, tapHoldMs = TAP_HOLD_MS) {
+  const timeline = buildNoteTimeline(notes, speed, MIN_HOLD_MS, tapHoldMs);
+  const endMs = notes.reduce(
+    (end, note) => Math.max(end, Math.round((note.startMs + note.durationMs) / speed)),
+    0,
+  );
+  const last = timeline.at(-1);
+  if (!last || endMs > last.timeMs) {
+    timeline.push({
+      timeMs: Math.max(endMs, last?.timeMs ?? 0),
+      onKeys: [],
+      offKeys: [],
+      onCounts: new Map(),
+      offCounts: new Map(),
+      onNoteCount: 0,
     });
   }
   return timeline;

@@ -33,7 +33,7 @@ export function normalizeOptions(options = {}) {
   const semitoneModes = new Set(["nearest", "lower", "upper", "skip"]);
   const rangeModes = new Set(["fold", "drop"]);
   const arrangementModes = new Set(["direct", "full", "focus", "smart", "exe", "auto", "melody", "reference"]);
-  const playbackModes = new Set(["sustain", "score"]);
+  const playbackModes = new Set(["sustain", "score", "tap"]);
   const harmonyModes = new Set([
     "none",
     "octave",
@@ -83,12 +83,15 @@ export function normalizeOptions(options = {}) {
 }
 
 function arrangeScore(song, options, normalized) {
+  // Only the trumpet keeps sounding while a key is held; plucked instruments
+  // play a fixed pluck, so they tap each key briefly instead of holding it.
   if(options.instrumentId==='trumpet')normalized.playbackMode='sustain';
+  else normalized.playbackMode='tap';
   const instrument = getInstrument(options.instrumentId);
   if(normalized.arrangementMode==='reference' && instrument.id!=='windsong-lyre') throw new Error('脚本执行器复刻目前仅支持风物之诗琴。');
   const referenceBase=['windsong-lyre','trumpet'].includes(instrument.id) && ['full','focus','reference'].includes(normalized.arrangementMode);
   if(referenceBase) {
-    Object.assign(normalized,{cleanArtifacts:false,transpose:0,minVelocity:0,harmonyMode:'none',ignorePercussion:true,playbackMode:'sustain'});
+    Object.assign(normalized,{cleanArtifacts:false,transpose:0,minVelocity:0,harmonyMode:'none',ignorePercussion:true});
   }
   const selectedTracks = normalized.selectedTracks;
   const selectedNotes = song.notes.filter((note) => {

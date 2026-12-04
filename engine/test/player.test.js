@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Player, buildNoteTimeline, buildScoreTimeline } from "../src/player.js";
+import { Player, buildNoteTimeline, buildScoreTimeline, buildTapTimeline, TAP_HOLD_MS } from "../src/player.js";
 
 test("builds sustained note-on and note-off events from MIDI durations", () => {
   const timeline = buildNoteTimeline(
@@ -36,6 +36,24 @@ test("keeps a minimum hold time for very short notes", () => {
   const timeline = buildNoteTimeline([{ key: "Q", startMs: 0, durationMs: 4 }], 1, 45);
   assert.equal(timeline[0].timeMs, 0);
   assert.equal(timeline[1].timeMs, 45);
+});
+
+test("tap mode releases keys quickly but still spans the whole song", () => {
+  const timeline = buildTapTimeline([
+    { key: "Q", startMs: 0, durationMs: 2000 },
+    { key: "W", startMs: 2500, durationMs: 2000 },
+  ], 1);
+  assert.deepEqual(
+    timeline.map((event) => ({ timeMs: event.timeMs, onKeys: event.onKeys, offKeys: event.offKeys })),
+    [
+      { timeMs: 0, onKeys: ["Q"], offKeys: [] },
+      { timeMs: TAP_HOLD_MS, onKeys: [], offKeys: ["Q"] },
+      { timeMs: 2500, onKeys: ["W"], offKeys: [] },
+      { timeMs: 2500 + TAP_HOLD_MS, onKeys: [], offKeys: ["W"] },
+      { timeMs: 4500, onKeys: [], offKeys: [] },
+    ],
+  );
+  assert.equal(timeline.at(-1).timeMs, 4500);
 });
 
 test("builds score-mode chords from simultaneous note onsets", () => {

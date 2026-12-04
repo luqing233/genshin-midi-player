@@ -32,6 +32,13 @@ test('full score owns automatic transposition and does not apply stale manual se
   assert.deepEqual(shifted.notes,result.notes);
 });
 
+test('plucked instruments tap keys while the trumpet keeps sustain', () => {
+  const source=song([note(60,0,80,2000)]);
+  assert.equal(prepareMappedSong(source,options).options.playbackMode,'tap');
+  assert.equal(
+    prepareMappedSong(source,{...options,instrumentId:'trumpet'}).options.playbackMode,'sustain');
+});
+
 test('audition renders every unique chord key, including voices after the eighth', () => {
   const notes=getInstrument('windsong-lyre').assignments.map(a=>note(a.midi));
   notes.push({...notes[0],track:1}); // One physical key cannot be pressed twice at the same instant.

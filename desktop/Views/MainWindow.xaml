@@ -153,6 +153,13 @@
                 </Border>
             </Grid>
         </Grid>
-        <TextBlock Grid.Row="3" x:Name="Status" Text="正在启动音乐引擎…" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
+        <DockPanel Grid.Row="3" LastChildFill="True">
+            <TextBlock x:Name="UpdateNotice" DockPanel.Dock="Right" Visibility="Collapsed" VerticalAlignment="Center" FontSize="11" Margin="24,0,4,0">
+                <Hyperlink Click="OpenLatestRelease" Foreground="{StaticResource Accent}" TextDecorations="Underline">
+                    <Run x:Name="UpdateVersion" />
+                </Hyperlink>
+            </TextBlock>
+            <TextBlock x:Name="Status" Text="正在启动音乐引擎…" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
     </Grid>
 </Window>

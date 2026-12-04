@@ -26,10 +26,10 @@ const workers = new Set();
 const cache = defaultCacheDir();
 fs.mkdirSync(cache,{recursive:true});
 sweepCache(cache);
-const defaults = {arrangementMode:'full',transpose:0,speed:1,leadIn:3,cleanArtifacts:false,harmonyMode:'none',playbackMode:'sustain',inputMethod:'background',semitoneMode:'lower',rangeMode:'fold',ignorePercussion:true};
+const defaults = {arrangementMode:'full',transpose:0,speed:1,leadIn:0,cleanArtifacts:false,harmonyMode:'none',playbackMode:'sustain',inputMethod:'background',semitoneMode:'lower',rangeMode:'fold',ignorePercussion:true};
 function songFor(p) { const song=songs.get(p.songId); if(!song)throw Error('请先选择曲谱。'); return song; }
 async function dispatch(method,p) {
-  if (process.env.NO_INPUT==='1' && ['play','resume','seek','restart'].includes(method)) throw Error('离线验证模式禁止键盘输出。');
+  if (process.env.NO_INPUT==='1' && ['play','resume','seek','restart','swap'].includes(method)) throw Error('离线验证模式禁止键盘输出。');
   const options={...defaults,...p};
   switch(method) {
     case 'init': if(p.hotkeys===true)hotkeys.start();return {instruments:INSTRUMENTS.map(publicInstrument),offline:process.env.NO_INPUT==='1'};
@@ -66,6 +66,7 @@ async function dispatch(method,p) {
     }
     case 'status': return player.getStatus();
     case 'play': {const song=songFor(p);return player.play({song,songId:song.id,title:song.name,instrumentId:p.instrumentId,options});}
+    case 'swap': {const song=songFor(p);return player.swap({song,songId:song.id,title:song.name,instrumentId:p.instrumentId,options});}
     case 'pause': return player.pause();
     case 'resume': return player.resume();
     case 'restart': return player.restart();
