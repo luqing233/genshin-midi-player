@@ -37,12 +37,14 @@ public partial class MainWindow
     private void SearchChanged(object sender, TextChangedEventArgs e) => FilterSongs();
     private async void SongSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (ready && !updating && Songs.SelectedItem is SongFile file)
+        if (ready && !updating && !loading && Songs.SelectedItem is SongFile file)
             await LoadSong(file.Path);
     }
     private async Task LoadSong(string path)
     {
-        Songs.IsEnabled = false;
+        if (loading)
+            return;
+        loading = true;
         try
         {
             await Stop();
@@ -75,6 +77,6 @@ public partial class MainWindow
             await RefreshPreview();
         }
         catch (Exception ex) { Status.Text = ex.Message; }
-        finally { Songs.IsEnabled = true; }
+        finally { loading = false; }
     }
 }
