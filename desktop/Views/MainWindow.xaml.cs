@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -72,7 +73,30 @@ public partial class MainWindow : Window
                 LoadFolder(folder);
             if (smoke)
                 await SmokeTest();
+            else
+                _ = CheckForUpdate();
         }
         catch (Exception e) { Status.Text = e.Message; if (smoke) { WriteSmoke(new { ok = false, error = e.ToString() }); Application.Current.Shutdown(1); } }
+    }
+    private async Task CheckForUpdate()
+    {
+        try
+        {
+            string? tag = await UpdateChecker.CheckLatestVersionAsync();
+            if (tag == null || closed)
+                return;
+            UpdateVersion.Text = $"发现新版本 {tag} · 点击下载";
+            UpdateNotice.Visibility = Visibility.Visible;
+            UpdateNotice.ToolTip = UpdateChecker.ReleasesUrl;
+        }
+        catch { /* offline, timeout or rate limited: checking updates stays silent */ }
+    }
+    private void OpenLatestRelease(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(UpdateChecker.ReleasesUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex) { Status.Text = ex.Message; }
     }
 }
