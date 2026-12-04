@@ -222,6 +222,8 @@ public partial class MainWindow
         UpdateFrame();
     }
 
+    private static readonly JsonNode IdleStatus = JsonNode.Parse("{\"state\":\"idle\"}")!;
+
     private static string GameStatusText(JsonNode status)
     {
         if (status["lastError"]?.ToString() is { Length: > 0 } error)
@@ -246,12 +248,22 @@ public partial class MainWindow
             return;
         polling = true;
         int version = gameClockVersion;
+        bool idle = gameState == "idle";
         try
         {
             var s = await engine!.Call("status");
             if (closed || !IsGame || version != gameClockVersion || Roll.IsDragging || progressDragging)
                 return;
-            gameState = s["state"]!.ToString();
+            // After Stop() or a song switch the engine still reports the previous
+            // session's stopped/finished offset; applying it would drag the new
+            // song's progress back to the old position.
+            string state = s["state"]!.ToString();
+            if (idle && state is "stopped" or "finished")
+            {
+                Status.Text = GameStatusText(IdleStatus);
+                return;
+            }
+            gameState = state;
             bool advancing = gameState == "playing";
             SetFrameRendering(advancing);
             if (gameState != "idle")
