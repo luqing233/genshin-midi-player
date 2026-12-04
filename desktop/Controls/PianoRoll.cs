@@ -37,8 +37,11 @@ public sealed class PianoRoll : FrameworkElement
     public PianoRoll()
     {
         ClipToBounds = true;
-        Cursor = Cursors.SizeWE;
     }
+    // Only the playhead line starts a scrub; clicking elsewhere on the roll
+    // must never jump the position.
+    private const double GrabThreshold = 8;
+    private double PlayheadX => 32 + Math.Clamp(Position / Math.Max(1, Duration), 0, 1) * Math.Max(1, ActualWidth - 40);
     protected override void OnRender(DrawingContext dc)
     {
         double width = Math.Max(1, ActualWidth - 40), height = Math.Max(1, ActualHeight - 20);
@@ -74,6 +77,8 @@ public sealed class PianoRoll : FrameworkElement
     }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        if (Math.Abs(e.GetPosition(this).X - PlayheadX) > GrabThreshold)
+            return;
         dragging = true;
         CaptureMouse();
         Move(e);
@@ -83,6 +88,8 @@ public sealed class PianoRoll : FrameworkElement
     {
         if (dragging)
             Move(e);
+        else
+            Cursor = Math.Abs(e.GetPosition(this).X - PlayheadX) <= GrabThreshold ? Cursors.SizeWE : Cursors.Arrow;
     }
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
