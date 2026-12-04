@@ -96,11 +96,11 @@ public partial class MainWindow
         await Seek(16000);
         if (audioDeviceAvailable)
         {
-            Songs.IsEnabled = false;
+            loading = true;
             await HandleHotkey("F9");
             if (playing)
                 throw new Exception("换曲期间的 F9 启动了旧曲目。");
-            Songs.IsEnabled = true;
+            loading = false;
             await HandleHotkey("F9");
             if (!playing)
                 throw new Exception("F9 未开始当前曲目试听。");
@@ -138,31 +138,6 @@ public partial class MainWindow
         Speed.Value = 1;
         if (Math.Abs(SongListRow.ActualHeight / TrackListRow.ActualHeight - 7.0 / 3) > 0.02)
             throw new Exception("音轨区域默认比例错误。");
-        UpdateLayout();
-        byte[] RenderSongList()
-        {
-            var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Songs.ActualWidth, (int)Songs.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-            image.Render(Songs);
-            var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
-            image.CopyPixels(pixels, image.PixelWidth * 4, 0);
-            return pixels;
-        }
-        var enabledList = RenderSongList();
-        Songs.IsEnabled = false;
-        UpdateLayout();
-        var loadingList = RenderSongList();
-        Songs.IsEnabled = true;
-        // Disabled scroll thumbs may change subtly; loading must never introduce a light background.
-        int LightPixels(byte[] pixels)
-        {
-            int count = 0;
-            for (int i = 0; i < pixels.Length; i += 4)
-                if (pixels[i] > 200 && pixels[i + 1] > 200 && pixels[i + 2] > 200)
-                    count++;
-            return count;
-        }
-        if (LightPixels(loadingList) > LightPixels(enabledList) + 20)
-            throw new Exception("载入曲谱时列表出现亮色背景。");
         SongListRow.Height = new GridLength(1, GridUnitType.Star);
         TrackListRow.Height = new GridLength(1, GridUnitType.Star);
         UpdateLayout();
@@ -229,7 +204,6 @@ public partial class MainWindow
             audioDeviceAvailable,
             playingSeekPreserved = audioDeviceAvailable ? true : (bool?)null,
             trackAreaRatio = 0.3,
-            songListLoadingAppearanceStable = true,
             backgroundKeyboardHintsVerified = true,
             gameInputBlocked = inputBlocked,
             playbackHotkeysVerified = audioDeviceAvailable ? true : (bool?)null,

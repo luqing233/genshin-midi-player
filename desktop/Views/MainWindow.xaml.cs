@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Border> keyCaps = [];
     private readonly HashSet<int> selectedTracks = [];
     private JsonNode? song, preview;
-    private bool ready, updating, playing, rendering, polling, closed, progressDragging;
+    private bool ready, updating, playing, rendering, polling, closed, progressDragging, loading, swapping, swapPending;
     private string? audioFile;
     private double position, duration;
     private int revision, transpose;

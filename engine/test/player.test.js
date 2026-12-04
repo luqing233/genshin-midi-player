@@ -123,6 +123,40 @@ test("pauses and resumes from the current musical position", async () => {
   }
 });
 
+test("swap re-arranges at the current position and preserves the original start", async () => {
+  let now = 1000;
+  const keyboard = {
+    ensureStarted: async () => {},
+    prepare: async () => {},
+    applyFrame: async () => {},
+    releaseAll: async () => {},
+    dispose() {},
+  };
+  const player = new Player({ keyboard, createHotkeyBridge: false, now: () => now });
+  const song = {
+    durationMs: 60000,
+    tracks: [{ index: 0 }],
+    notes: [
+      { midi: 60, channel: 0, track: 0, velocity: 90, startMs: 0, durationMs: 500 },
+      { midi: 67, channel: 0, track: 0, velocity: 90, startMs: 1000, durationMs: 500 },
+    ],
+  };
+  const request = { song, songId: "song-1", title: "Test", instrumentId: "windsong-lyre", options: { leadIn: 0, dryRun: true } };
+  try {
+    await player.play(request);
+    now = 1400;
+    await player.swap({ ...request, options: { ...request.options, transpose: 2 } });
+    const status = player.getStatus();
+    assert.equal(status.state, "playing");
+    assert.equal(status.startOffsetMs, 400);
+    assert.equal(player.lastPlayRequest.options.transpose, 2);
+    await player.restart();
+    assert.equal(player.getStatus().startOffsetMs, 0);
+  } finally {
+    player.dispose();
+  }
+});
+
 function inputFixture() {
   const frames = [];
   const preparations = [];

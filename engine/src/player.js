@@ -266,6 +266,24 @@ export class Player extends EventEmitter {
     );
   }
 
+  async swap(request) {
+    if (this.state !== "playing" && this.state !== "countdown") {
+      return this.play(request);
+    }
+    const position = this.getStatus().sourceTimeMs;
+    return this.play(
+      {
+        ...request,
+        options: {
+          ...request.options,
+          startOffsetMs: position,
+          leadIn: 0,
+        },
+      },
+      { preserveOrigin: true },
+    );
+  }
+
   setSpeed(value) {
     const speed = normalizeOptions({ speed: value }).speed;
     const previous = this.lastPreparedOptions?.speed ?? 1;

@@ -12,8 +12,55 @@ public partial class MainWindow
     {
         if (!ready)
             return;
-        BuildKeys();
+        if (sender == Instrument)
+            BuildKeys();
+        if (sender == Arrangement && IsGame && gameState is "playing" or "countdown" && await TrySwapArrangement())
+            return;
         await RefreshPreview();
+    }
+    private async Task<bool> TrySwapArrangement()
+    {
+        if (song == null)
+            return false;
+        if (swapping)
+        {
+            swapPending = true;
+            return true;
+        }
+        if (rendering)
+            return false;
+        swapping = true;
+        try
+        {
+            while (true)
+            {
+                rendering = true;
+                int version = ++revision;
+                gameClockVersion++;
+                SetFrameRendering(false);
+                var args = System.Text.Json.JsonSerializer.SerializeToNode(Options())!;
+                args["startOffsetMs"] = position;
+                await engine!.Call("swap", args);
+                if (version != revision || closed)
+                    return true;
+                var next = await engine!.Call("preview", Options());
+                if (version != revision || closed)
+                    return true;
+                ApplyPreview(next, live: true);
+                rendering = false;
+                if (!swapPending)
+                    return true;
+                swapPending = false;
+            }
+        }
+        catch (Exception ex) { Status.Text = ex.Message; return true; }
+        finally
+        {
+            rendering = false;
+            swapping = false;
+            swapPending = false;
+            PlayButton.IsEnabled = song != null;
+        }
     }
     private async void ModeChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -57,7 +104,7 @@ public partial class MainWindow
                 case "F11":
                     Speed.Value = Math.Clamp(Math.Round(Speed.Value + (key == "F10" ? -0.1 : 0.1), 2), Speed.Minimum, Speed.Maximum);
                     break;
-                case "F12" when IsGame && PlayButton.IsEnabled && !rendering && Songs.IsEnabled:
+                case "F12" when IsGame && PlayButton.IsEnabled && !rendering && !loading:
                     await Stop();
                     if (IsGame)
                         await TogglePlay();
@@ -69,7 +116,7 @@ public partial class MainWindow
     private async void PlayClicked(object sender, RoutedEventArgs e) => await TogglePlay();
     private async Task TogglePlay()
     {
-        if (song == null || rendering || !Songs.IsEnabled)
+        if (song == null || rendering || loading)
             return;
         try
         {
@@ -244,7 +291,7 @@ public partial class MainWindow
 
     private async Task Tick()
     {
-        if (closed || !IsGame || polling || Roll.IsDragging || progressDragging)
+        if (closed || !IsGame || polling || rendering || Roll.IsDragging || progressDragging)
             return;
         polling = true;
         int version = gameClockVersion;
