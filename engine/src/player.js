@@ -1,11 +1,11 @@
 import { EventEmitter } from "node:events";
 import { HotkeyBridge, KeyboardBridge } from "./keyboard.js";
 import { prepareMappedSong, normalizeOptions } from "./prepare-song.js";
-import { buildNoteTimeline, buildScoreTimeline } from "./playback-timeline.js";
+import { buildNoteTimeline, buildScoreTimeline, buildTapTimeline, TAP_HOLD_MS } from "./playback-timeline.js";
 
 // Preserve the public imports used by external scripts.
 export { normalizeOptions, prepareMappedSong } from "./prepare-song.js";
-export { buildNoteTimeline, buildScoreTimeline } from "./playback-timeline.js";
+export { buildNoteTimeline, buildScoreTimeline, buildTapTimeline, TAP_HOLD_MS } from "./playback-timeline.js";
 
 const DEFAULT_OPTIONS = normalizeOptions();
 
@@ -85,6 +85,8 @@ export class Player extends EventEmitter {
     this.timeline = buildNoteTimeline(prepared.notes, prepared.options.speed);
     if (prepared.options.playbackMode === "score") {
       this.timeline = buildScoreTimeline(prepared.notes, prepared.options.speed);
+    } else if (prepared.options.playbackMode === "tap") {
+      this.timeline = buildTapTimeline(prepared.notes, prepared.options.speed);
     }
     this.durationMs = this.timeline.at(-1)?.timeMs ?? 0;
     this.totalNotes = prepared.notes.length;
